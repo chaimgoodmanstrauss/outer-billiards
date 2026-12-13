@@ -83,10 +83,15 @@ the user asked for: an animated slider for the radius of the regular polygon tha
 - The web is capped at 40,000 segments.
 - The radius slider is a native `<input type=range>` (accent colour only): the kit has no continuous horizontal slider.
 
+## Decisions
+
+- **Credit** (user, 2026-12-13): no credit to Chaim. The About panel names Ananya Uppal (the notebooks' collaborator;
+  she is the author on the Wolfram Demonstration draft `Hyp Billiards Demonstration 1.nb`), Sergei Tabachnikov, and
+  Lael Edwards-Costa's current work, "Outer length billiards on polygons", arXiv:2510.11869 (2025; a copy is in
+  `~/Archive/Paper Library/laelOuterBilliards.pdf`).
+
 ## Unknown
 
-- The notebooks are credited to Chaim Goodman-Strauss, 2013. Were they written with REU students (the sibling folder
-  `outbilliardsH2/` has Ananya's notebooks)? If so, add them to the About credit.
 - Stops: π/n as asked. The tiling angles 2π/n are a subset of these (2π/2m = π/m); should they be marked differently?
 - The Manipulate used the n.7.n.7 Archimedean polygon. Should that be offered as a preset alongside the regular
   polygon of any radius?
