@@ -1,0 +1,93 @@
+HoldComplete[NUMERICALPRECISION = 10^(-10); ]
+
+HoldComplete[Overscript[x_, \[Bullet]] := Conjugate[x]]
+
+{HoldComplete[Comp2Real[z_] := {Re[z], Im[z]}], HoldComplete[Null], HoldComplete[Real2Comp[{x_, y_}] := x + I*y]}
+
+{HoldComplete[Poinc2Klein[v_] := Comp2Real[(2*v)/(1 + v*Overscript[v, \[Bullet]])]; ], HoldComplete[Null], HoldComplete[Klein2Poinc[v_] := Real2Comp[If[v . v == 0, v, v*((1 - Sqrt[1 - v . v])/v . v)]]], HoldComplete[Null], HoldComplete[Null]}
+
+HoldComplete[SetAttributes[SmallCircle, {Flat, OneIdentity, Listable}]*(Mobius[Mobius[A_]] := Mobius[A])*(Mobius[A_] \[SmallCircle] Mobius[B_] := Mobius[B . A])*((z_) \[SmallCircle] Mobius[{{a_, b_}, {c_, d_}}] := (a*z + b)/(c*z + d))]
+
+HoldComplete[NormalizeMobius[Mobius[{{a_, b_}, {c_, d_}}]] := N[Mobius[{{a, b}, {c, d}}/Sqrt[a*d - b*c]]]; ]
+
+{HoldComplete[Unprotect[Round]; ], HoldComplete[Null], HoldComplete[Round[Mobius[A_], precision_] := Mobius[Round[A, precision]]; ], HoldComplete[Null], HoldComplete[Protect[Round]; ]}
+
+HoldComplete[Null]
+
+HoldComplete[\[LeftBracketingBar] a_, c_ \[RightBracketingBar] := Mobius[{{a, Overscript[c, \[Bullet]]}, {c, Overscript[a, \[Bullet]]}}]]
+
+HoldComplete[I \[SmallCircle] Mobius[{{I, -1}, {2, 0}}] \[SmallCircle] \[LeftBracketingBar] -1 - I, 2 \[RightBracketingBar] \[SmallCircle] Mobius[{{0, 1}, {1, 0}}]]
+
+HoldComplete[Mobius[{{I, -1}, {2, 0}}] \[SmallCircle] \[LeftBracketingBar] -1 - I, 2 \[RightBracketingBar] \[SmallCircle] Mobius[{{0, 1}, {1, 0}}]]
+
+HoldComplete[Ident := \[LeftBracketingBar] 1., 0. \[RightBracketingBar]]
+
+HoldComplete[Rot[\[Theta]_] := \[LeftBracketingBar] E^((I/2)*\[Theta]), 0 \[RightBracketingBar]; ]
+
+HoldComplete[Trans[\[Tau]_] := NormalizeMobius[\[LeftBracketingBar] N[Cosh[\[Tau]/2]], N[Sinh[\[Tau]/2]] \[RightBracketingBar]]; ]
+
+HoldComplete[Plane2Disk = Mobius[{{I, 1}, {-I, 1}}]; ]
+
+HoldComplete[Disk2Plane = Mobius[{{-I, I}, {1, 1}}]; ]
+
+HoldComplete[Parabolic[\[Tau]_] := \[LeftBracketingBar] \[Tau] - 2*I, \[Tau] \[RightBracketingBar]]
+
+{HoldComplete[Trans2Point[v_, w_] := NormalizeMobius[\[LeftBracketingBar] w*Overscript[v, \[Bullet]] - 1, Overscript[v, \[Bullet]] - Overscript[w, \[Bullet]] \[RightBracketingBar]]; ], HoldComplete[Null], HoldComplete[Trans2Point[v_, 0, \[Tau]_] := NormalizeMobius[\[LeftBracketingBar] Abs[v], Tanh[-\[Tau]/2]*Overscript[v, \[Bullet]] \[RightBracketingBar]]; ], HoldComplete[Null], HoldComplete[Trans2Point[v_, w_, \[Tau]_] := NormalizeMobius[\[LeftBracketingBar] -Abs[(-v + w)*(-1 + v*Overscript[w, \[Bullet]])] + (w*Overscript[v, \[Bullet]] - v*Overscript[w, \[Bullet]])*Tanh[\[Tau]/2], (Overscript[v, \[Bullet]] - Overscript[w, \[Bullet]] - Overscript[w, \[Bullet]]*v*Overscript[v, \[Bullet]] + Overscript[v, \[Bullet]]*w*Overscript[w, \[Bullet]])*Tanh[\[Tau]/2] \[RightBracketingBar]]], HoldComplete[Null], HoldComplete[Null]}
+
+HoldComplete[Trans2Point[w, 0] \[SmallCircle] Rot[\[Theta]] \[SmallCircle] Trans2Point[0, w]]
+
+HoldComplete[RotAboutPt[v_, \[Theta]_] := NormalizeMobius[\[LeftBracketingBar] E^((I*\[Theta])/2) - (Overscript[v, \[Bullet]]*v)/E^((I*\[Theta])/2), Overscript[v, \[Bullet]]*(-E^(-((I*\[Theta])/2)) + E^((I*\[Theta])/2)) \[RightBracketingBar]]]
+
+HoldComplete[DiskDistance[v_, w_] := 2*ArcTanh[Abs[(w - v)/(1 - Overscript[v, \[Bullet]]*w)]]; ]
+
+HoldComplete[KleinDistance[{x1_, y1_}, {x2_, y2_}] := ArcCosh[(1 - x1*y1 - x2*y2)/(Sqrt[1 - x1^2 - y1^2]*Sqrt[1 - x2^2 - y2^2])]]
+
+HoldComplete[DiskAngleBetwixt[a_, b_, c_] := Arg[c \[SmallCircle] Mobius[Trans2Point[b, 0]] \[SmallCircle] Rot[-Arg[a \[SmallCircle] Trans2Point[b, 0]]]]]
+
+HoldComplete[Null]
+
+HoldComplete[KleinEndsOf[pt1_, pt2_] := (Sort[#1, #1 . (pt1 - pt2) > #2 . (pt1 - pt2) & ] & )[{{((-a)*c - b*Sqrt[a^2 + b^2 - c^2])/(a^2 + b^2), ((-b)*c + a*Sqrt[a^2 + b^2 - c^2])/(a^2 + b^2)}, {((-a)*c + b*Sqrt[a^2 + b^2 - c^2])/(a^2 + b^2), ((-b)*c - a*Sqrt[a^2 + b^2 - c^2])/(a^2 + b^2)}} /. {a -> pt2[[2]] - pt1[[2]], b -> pt1[[1]] - pt2[[1]], c -> pt1[[2]]*pt2[[1]] - pt1[[1]]*pt2[[2]]}]]
+
+HoldComplete[KleinDistanceToO[{x_, y_}] := ArcCosh[1/Sqrt[1 - x^2 - y^2]]]
+
+HoldComplete[KleinRotateAboutO[\[Theta]_][{x_, y_}] := {x*Cos[\[Theta]] - y*Sin[\[Theta]], x*Sin[\[Theta]] + y*Cos[\[Theta]]}]
+
+HoldComplete[KleinTranslateFromOToX[\[Tau]_][{x_, y_}] := {(x*Cosh[\[Tau]] + Sinh[\[Tau]])/(x*Sinh[\[Tau]] + Cosh[\[Tau]]), y/(x*Sinh[\[Tau]] + Cosh[\[Tau]])}]
+
+HoldComplete[KleinTranslateFromOToPoint[{a_, b_}, \[Tau]_][{x_, y_}] := KleinRotateAboutO[Arg[a + I*b]][KleinTranslateFromOToX[\[Tau]][KleinRotateAboutO[-Arg[a + I*b]][{x, y}]]]]
+
+HoldComplete[KleinRotateByPiAboutPoint[{a_, b_}][{x_, y_}] := KleinTranslateFromOToPoint[{a, b}, KleinDistanceToO[{a, b}]][(-#1 & )[KleinTranslateFromOToPoint[{a, b}, -KleinDistanceToO[{a, b}]][{x, y}]]]]
+
+HoldComplete[DONTDRAWSMALLERTHANSIZE = 0.001; ]
+
+{HoldComplete[DiskEndsOf[pt1_, pt2_] := Klein2Poinc /@ KleinEndsOf @@ Poinc2Klein /@ {pt1, pt2}], HoldComplete[Null], HoldComplete[DiskGeodesicArcCenter[end1_, end2_] := (#1/(#1*Overscript[#1, \[Bullet]]) & )[(end1 + end2)/2]], HoldComplete[Null], HoldComplete[DiskGeodesicArcRadius[end1_, end2_] := (Chop[#1, NUMERICALPRECISION] & )[N[Sqrt[4/((end1 + end2)*(Overscript[end1, \[Bullet]] + Overscript[end2, \[Bullet]])) - 1]]]]}
+
+HoldComplete[DiskGeodesic[{v_, w_}] := Module[{s, endpts, rad, aRad, center, \[Theta]s}, endpts = DiskEndsOf[v, w]; If[Abs[Arg[v] - Arg[w]] < 0.005, Line[(Comp2Real /@ #1 & ) /@ endpts], rad = DiskGeodesicArcRadius @@ endpts; If[rad > 0.01, center = DiskGeodesicArcCenter @@ endpts; \[Theta]s = Sort[(Arg[#1 - center] & ) /@ {endpts[[1]], endpts[[2]]}]; If[\[Theta]s[[1]] < \[Theta]s[[2]] - Pi, \[Theta]s = {\[Theta]s[[2]], \[Theta]s[[1]] + 2*Pi}]; Circle[Comp2Real[center], rad, {\[Theta]s[[1]], \[Theta]s[[2]]}]]]]; ]
+
+HoldComplete[DiskGeodesicArc[{v_, w_}] := Module[{s, endpts, rad, aRad, center, \[Theta]s}, If[Abs[v] < 0.004 || Abs[w] < 0.004, Line[{Comp2Real[v], Comp2Real[w]}], If[Abs[v - w] >= DONTDRAWSMALLERTHANSIZE, If[Abs[Arg[v] - Arg[w]] < 0.004 || Abs[Abs[Arg[v] - Arg[w]] - 2.*Pi] < 0.004, If[Abs[Abs[v] - Abs[w]] >= DONTDRAWSMALLERTHANSIZE, Line[{Comp2Real[v], Comp2Real[w]}]], endpts = DiskEndsOf[v, w]; rad = DiskGeodesicArcRadius @@ endpts; If[rad >= 0.004, center = DiskGeodesicArcCenter @@ endpts; \[Theta]s = Sort[(Arg[#1 - center] & ) /@ {v, w}]; If[\[Theta]s[[1]] < \[Theta]s[[2]] - Pi, \[Theta]s = {\[Theta]s[[2]], \[Theta]s[[1]] + 2*Pi}]; Circle[Comp2Real[center], rad, {\[Theta]s[[1]], \[Theta]s[[2]]}]]]]]]; ]
+
+HoldComplete[SetUpOuterBilliards[vertices_] := (vvertices = vertices; nnormals = Table[((#1[[2]] - #1[[1]]) . {{0, -1}, {1, 0}} & )[RotateLeft[vvertices, k]], {k, 0, Length[vvertices] - 1}]; rots = (RotAboutPt[Klein2Poinc[#1], Pi] & ) /@ vvertices; forwardConeSegments = RotateRight[Table[{KleinEndsOf[vvertices[[ii]], vvertices[[Mod[ii, Length[vvertices]] + 1]]][[2]], vvertices[[Mod[ii, Length[vvertices]] + 1]]}, {ii, Length[vvertices]}]]; backwardConeSegments = RotateRight[Table[{KleinEndsOf[vvertices[[ii]], vvertices[[Mod[ii, Length[vvertices]] + 1]]][[1]], vvertices[[ii]]}, {ii, Length[vvertices]}]]; KleinTableau = Graphics[{Gray, Thin, Circle[{0, 0}, 1], PointSize[0.01], Point /@ vvertices, Blue, Line /@ backwardConeSegments, Red, Line /@ forwardConeSegments, Black, Line[Append[vvertices, vvertices[[1]]]]}]; PoincareTableau = Graphics[{Gray, Thin, Circle[{0, 0}, 1], PointSize[0.01], Black, (Point[Comp2Real[Klein2Poinc[#1]]] & ) /@ vvertices, Blue, (DiskGeodesicArc[Klein2Poinc /@ #1] & ) /@ backwardConeSegments, Red, (DiskGeodesicArc[Klein2Poinc /@ #1] & ) /@ forwardConeSegments, Black, Table[DiskGeodesicArc[Klein2Poinc /@ {vvertices[[ii]], vvertices[[Mod[ii, Length[vvertices]] + 1]]}], {ii, Length[vvertices]}]}]; )]
+
+HoldComplete[initialSegments[dir_] := If[dir < 0, backwardConeSegments, forwardConeSegments]]
+
+HoldComplete[whichVertexMaps[direction_][pt_] := (ii = 0; lastchecked = 10; nextchecked = 10; done = 0; While[ !(lastchecked == 1 && nextchecked == -1) && ii <= Length[vvertices] && done == 0, ii++; lastchecked = nextchecked; nextchecked = direction*Sign[Round[nnormals[[Mod[ii - 1, Length[vvertices]] + 1]] . (pt - vvertices[[Mod[ii - 1, Length[vvertices]] + 1]]), NUMERICALPRECISION]]; p = ii; If[direction > 0, p = ii + 1]; If[nextchecked == 0, If[direction*Sign[Round[(pt - vvertices[[Mod[p - 1, Length[vvertices]] + 1]]) . (vvertices[[Mod[ii, Length[vvertices]] + 1]] - vvertices[[Mod[ii - 1, Length[vvertices]] + 1]]), NUMERICALPRECISION]] == -1, done = 1]]]; If[done == 1, {Mod[ii - 1, Length[vvertices]] + 1, Mod[ii, Length[vvertices]] + 1}, If[lastchecked == 1 && nextchecked == -1, Mod[ii - 1, Length[vvertices]] + 1, "uhoh"]])]
+
+HoldComplete[ptInside[pt_] := (If[pt[[1]]^2 + pt[[2]]^2 > 1, Return[True]]; For[iter10 = 1, iter10 <= Length[nnormals], iter10++, If[Round[(pt - vvertices[[iter10]]) . nnormals[[iter10]], NUMERICALPRECISION] >= 0, Return[False]]]; Return[True]; Print["Point should lie outside the Billiards Table"])]
+
+HoldComplete[MapPoint[direction_][pt_] := (If[pt == Null || ptInside[pt] == True, Return[]]; rotatnPts = whichVertexMaps[direction][pt]; If[Length[rotatnPts] == 2, Return[], Poinc2Klein[Klein2Poinc[pt] \[SmallCircle] rots[[rotatnPts]]]])]
+
+HoldComplete[intersectionOfSegments[{{{x11_, y11_}, {x12_, y12_}}, {{x21_, y21_}, {x22_, y22_}}}] := (If[x22 - x21 == 0 || x12 - x11 == 0, Null, If[(y22 - y21)/(x22 - x21) == (y12 - y11)/(x12 - x11), Return[Null]]]; {xinter, yinter} = {x11*(x22*(-y12 + y21) + x21*(y12 - y22)) + x12*(x22*(y11 - y21) + x21*(-y11 + y22)), x22*(y11 - y12)*y21 + x11*y12*y21 - x21*y11*y22 - x11*y12*y22 + x21*y12*y22 + x12*y11*(-y21 + y22)}/(x22*(y11 - y12) + x21*(-y11 + y12) + (x11 - x12)*(y21 - y22)); If[Min[x11, x12] <= xinter <= Max[x11, x12] && Min[x21, x22] <= xinter <= Max[x21, x22] && Min[y11, y12] <= yinter <= Max[y11, y12] && Min[y21, y22] <= yinter <= Max[y21, y22], Return[{xinter, yinter}], Return[Null]])]
+
+HoldComplete[makeAlternateNewSegments[direction_][segment_] := (verticesToMap = whichVertexMaps[direction] /@ segment; If[Length[verticesToMap[[1]]] != 2 && Length[verticesToMap[[2]]] != 2 && verticesToMap[[1]] == verticesToMap[[2]], vertexToMapThru = verticesToMap[[1]]; seg = segment, If[Length[verticesToMap[[1]]] != 2, If[Length[verticesToMap[[2]]] == 2 && MemberQ[verticesToMap[[2]], verticesToMap[[1]]], vertexToMapThru = verticesToMap[[1]]; seg = segment, alternateNewSegmentsHelper[direction][segment][verticesToMap][1]; Return[]; ]; , If[Length[verticesToMap[[2]]] != 2, If[Length[verticesToMap[[1]]] == 2 && MemberQ[verticesToMap[[1]], verticesToMap[[2]]], vertexToMapThru = verticesToMap[[2]]; seg = segment, alternateNewSegmentsHelper[direction][segment][verticesToMap][2]; Return[]], commonVertex = Intersection[verticesToMap[[1]], verticesToMap[[2]]]; If[commonVertex != {}, vertexToMapThru = commonVertex[[1]]; seg = segment, realVertsToMap = verticesToMap; If[verticesToMap == {1, Length[vvertices]}, realVertsToMap = {1, 0}]; If[verticesToMap == {Length[vvertices], 1}, realVertsToMap = {0, 1}]; tempVar = Max[realVertsToMap[[1]]]; tempVar = Mod[tempVar, Length[vvertices]] + 1; intersectionPt = intersectionOfSegments[{segment, initialSegments[-direction][[tempVar]]}]; tempVar = Min[realVertsToMap[[1]]]; If[intersectionPt == Null, tempVar = Mod[tempVar - 1, Length[vvertices]] + 1; intersectionPt = intersectionOfSegments[{segment, initialSegments[-direction][[tempVar]]}]]; seg1 = {segment[[1]], intersectionPt}; seg2 = {segment[[2]], intersectionPt}; makeAlternateNewSegments[direction][seg1]; makeAlternateNewSegments[direction][seg2]; Return[]; ]]]]; sgl = KleinRotateByPiAboutPoint[vvertices[[vertexToMapThru]]] /@ seg; AppendTo[tempList, sgl]; )]
+
+HoldComplete[alternateNewSegmentsHelper[direction_][segment_][vertToMap_][vertn_] := (Module[{vert, overtn}, vert = vertToMap[[vertn]]; If[vertn == 1, overtn = 2, overtn = 1]; intersectionPt = intersectionOfSegments[{segment, initialSegments[-direction][[vert]]}]; If[intersectionPt == Null, intersectionPt = intersectionOfSegments[{segment, initialSegments[-direction][[Mod[vert, Length[vvertices]] + 1]]}]]; segalt = {intersectionPt, segment[[overtn]]}; makeAlternateNewSegments[direction][{segment[[vertn]], intersectionPt}]; If[Round[intersectionPt - segment[[overtn]], NUMERICALPRECISION] != {0, 0}, makeAlternateNewSegments[direction][segalt]]]; )]
+
+HoldComplete[alternateNextSegments[direction_][lastSegments_] := (For[iter5 = 1, iter5 <= Length[lastSegments], iter5++, makeAlternateNewSegments[direction][lastSegments[[iter5]]]]; )]
+
+HoldComplete[makeAlternateSegmentList[depth_][direction_] := (segmentListA = newSegmentsA = initialSegments[-direction]; iv = 0; While[iv++ < depth, tempList = {}; alternateNextSegments[-direction][newSegmentsA]; segmentListA = Join[segmentListA, tempList]; newSegmentsA = tempList]; )]
+
+HoldComplete[SetUpAlternateSegmentList[depth_][direction_] := (makeAlternateSegmentList[depth][direction]; KleinSegmentsTableauA = Graphics[{White, Disk[{0, 0}, 1], Thin, Darker[Green], Line /@ segmentListA}, Background -> Gray]; PoincareSegmentsTableauA = Graphics[{White, Disk[{0, 0}, 1], Thin, Darker[Green], (DiskGeodesicArc[Klein2Poinc /@ #1] & ) /@ segmentListA}, Background -> Gray]; )]
+
+{HoldComplete[SetUpArchimedeanVerts[halfList_, vertexSelection_, adjustVertices_] := (((width = #1; verticesOfCentralPolygon = Table[0 \[SmallCircle] Trans2Point[0, 1, #1] \[SmallCircle] Rot[2*Pi*(k/halfList[[1]])], {k, 0, halfList[[1]] - 1}][[vertexSelection]]) & )[({l, ({ArcSin[Cos[Pi/#1]/Cosh[l]], ArcSinh[Sinh[l]/Sin[Pi/#1]]} & ) /@ #1} /. FindRoot[Plus @@ (ArcSin[Cos[Pi/#1]/Cosh[l]] & ) /@ #1 == Pi, {l, 0.3}] & )[Join[halfList, halfList]][[2,1,2]]]; If[adjustVertices, verticesOfCentralPolygon = (#1 \[SmallCircle] Trans2Point[Plus @@ verticesOfCentralPolygon/Length[verticesOfCentralPolygon], 0] & ) /@ verticesOfCentralPolygon; ]; )], HoldComplete[Null], HoldComplete[SetUpArchimedeanVerts[halfList_, vertexSelection_] := SetUpArchimedeanVerts[halfList, vertexSelection, True]; ], HoldComplete[Null], HoldComplete[SetUpArchimedeanVerts[halfList_] := SetUpArchimedeanVerts[halfList, Table[i, {i, halfList[[1]]}]]]}
+
+HoldComplete[DiskGeodesicPolygon[vertexList_, stepLength_] := (Join @@ (Table[#1[[1]] + #1[[2]]*{Cos[stepTheta], Sin[stepTheta]}, {stepTheta, #1[[3,2]], #1[[3,1]], (#1[[3,1]] - #1[[3,2]])/Ceiling[(#1[[3,2]] - #1[[3,1]])*(#1[[2]]/stepLength)]}] & ) /@ #1 & )[Table[DiskGeodesicArc[{vertexList[[i]], vertexList[[Mod[i, Length[vertexList]] + 1]]}], {i, Length[vertexList]}]]]

@@ -1,0 +1,272 @@
+(* Content-type: application/vnd.wolfram.mathematica *)
+
+(*** Wolfram Notebook File ***)
+(* http://www.wolfram.com/nb *)
+
+(* CreatedBy='Mathematica 8.0' *)
+
+(*CacheID: 234*)
+(* Internal cache information:
+NotebookFileLineBreakTest
+NotebookFileLineBreakTest
+NotebookDataPosition[       157,          7]
+NotebookDataLength[     10583,        262]
+NotebookOptionsPosition[     10253,        245]
+NotebookOutlinePosition[     10610,        261]
+CellTagsIndexPosition[     10567,        258]
+WindowFrame->Normal*)
+
+(* Beginning of Notebook Content *)
+Notebook[{
+
+Cell[CellGroupData[{
+Cell["Manipulate", "Subsection",
+ CellChangeTimes->{{3.584723990112042*^9, 3.584723992563182*^9}}],
+
+Cell[BoxData[
+ RowBox[{"Manipulate", "[", "\[IndentingNewLine]", 
+  RowBox[{
+   RowBox[{
+    RowBox[{"SetUpArchimedeanVerts", "[", 
+     RowBox[{"{", 
+      RowBox[{"noOfSides", ",", "7"}], "}"}], "]"}], ";", 
+    "\[IndentingNewLine]", 
+    RowBox[{"SetUpOuterBilliards", "[", 
+     RowBox[{"Poinc2Klein", "/@", "verticesOfCentralPolygon"}], "]"}], ";", 
+    "\[IndentingNewLine]", "\[IndentingNewLine]", 
+    RowBox[{"If", "[", 
+     RowBox[{
+      RowBox[{"model", "\[Equal]", "\"\<Klein\>\""}], ",", 
+      RowBox[{"ptToMap", "=", "aPt"}], ",", 
+      RowBox[{"ptToMap", "=", 
+       RowBox[{"Poinc2Klein", "[", 
+        RowBox[{"Real2Comp", "[", "aPt", "]"}], "]"}]}]}], "]"}], ";", 
+    "\[IndentingNewLine]", "\[IndentingNewLine]", 
+    RowBox[{"orbit", "=", 
+     RowBox[{"(", " ", 
+      RowBox[{
+       RowBox[{"tempPt", "=", "ptToMap"}], ";", 
+       RowBox[{"ptList", "=", 
+        RowBox[{"{", "}"}]}], ";", " ", 
+       RowBox[{"vi", "=", "1"}], ";", "\[IndentingNewLine]", 
+       RowBox[{"While", "[", 
+        RowBox[{
+         RowBox[{
+          RowBox[{"vi", "\[LessEqual]", "Iterations"}], "&&", " ", 
+          RowBox[{"tempPt", "\[NotEqual]", 
+           RowBox[{"{", "}"}]}]}], ",", 
+         RowBox[{
+          RowBox[{"AppendTo", "[", 
+           RowBox[{"ptList", ",", "tempPt"}], "]"}], ";", 
+          "\[IndentingNewLine]", 
+          RowBox[{"tempPt", "=", 
+           RowBox[{
+            RowBox[{"MapPoint", "[", "1", "]"}], "[", "tempPt", "]"}]}], " ", 
+          ";", 
+          RowBox[{"vi", "++"}], ";"}]}], "\[IndentingNewLine]", "]"}], ";", 
+       "\[IndentingNewLine]", "ptList"}], ")"}]}], ";", "\[IndentingNewLine]",
+     "\[IndentingNewLine]", 
+    RowBox[{
+     RowBox[{"SetUpAlternateSegmentList", "[", "depth", "]"}], "[", "1", 
+     "]"}], ";", "\[IndentingNewLine]", 
+    RowBox[{"Show", "[", "\[IndentingNewLine]", 
+     RowBox[{
+      RowBox[{"If", "[", "  ", 
+       RowBox[{
+        RowBox[{"model", "\[Equal]", "\"\<Klein\>\""}], ",", 
+        RowBox[{"{", 
+         RowBox[{"KleinSegmentsTableauA", ",", "KleinTableau"}], "}"}], ",", 
+        RowBox[{"{", 
+         RowBox[{"PoincareSegmentsTableauA", ",", "PoincareTableau"}], 
+         "}"}]}], "  ", "]"}], ",", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{"model", "\[Equal]", "\"\<Klein\>\""}], ",", 
+        "\[IndentingNewLine]", 
+        RowBox[{"If", "[", 
+         RowBox[{
+          RowBox[{"ptInside", "[", "ptToMap", "]"}], ",", 
+          "\[IndentingNewLine]", 
+          RowBox[{"Graphics", "[", 
+           RowBox[{"{", "  ", 
+            RowBox[{"Pink", ",", 
+             RowBox[{"Opacity", "[", "0.8", "]"}], ",", 
+             RowBox[{"Polygon", "[", "vvertices", "]"}]}], "  ", "}"}], "]"}],
+           ",", "\[IndentingNewLine]", 
+          RowBox[{"Graphics", "[", 
+           RowBox[{"{", "  ", 
+            RowBox[{"Green", ",", 
+             RowBox[{"Opacity", "[", "0.5", "]"}], ",", 
+             RowBox[{"Polygon", "[", "vvertices", "]"}]}], "  ", "}"}], 
+           "]"}]}], "   ", "\[IndentingNewLine]", "]"}], ",", 
+        "\[IndentingNewLine]", 
+        RowBox[{"If", "[", 
+         RowBox[{
+          RowBox[{"ptInside", "[", "ptToMap", "]"}], ",", 
+          "\[IndentingNewLine]", 
+          RowBox[{"Graphics", "[", 
+           RowBox[{"{", "  ", 
+            RowBox[{"Pink", ",", 
+             RowBox[{"Opacity", "[", "0.8", "]"}], ",", 
+             RowBox[{"Polygon", "[", 
+              RowBox[{"DiskGeodesicPolygon", "[", 
+               RowBox[{
+                RowBox[{"Klein2Poinc", "/@", "vvertices"}], ",", "0.01"}], 
+               "]"}], "]"}]}], "  ", "}"}], "]"}], ",", "\[IndentingNewLine]", 
+          RowBox[{"Graphics", "[", 
+           RowBox[{"{", "  ", 
+            RowBox[{"Green", ",", 
+             RowBox[{"Opacity", "[", "0.5", "]"}], ",", 
+             RowBox[{"Polygon", "[", 
+              RowBox[{"DiskGeodesicPolygon", "[", 
+               RowBox[{
+                RowBox[{"Klein2Poinc", "/@", "vvertices"}], ",", "0.01"}], 
+               "]"}], "]"}]}], "  ", "}"}], "]"}]}], "   ", 
+         "\[IndentingNewLine]", "]"}]}], "\[IndentingNewLine]", "]"}], ",", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"Graphics", "[", 
+       RowBox[{"{", "\[IndentingNewLine]", 
+        RowBox[{
+         RowBox[{"If", "[", 
+          RowBox[{
+           RowBox[{"model", "\[Equal]", "\"\<Klein\>\""}], ",", 
+           RowBox[{"Point", "/@", "orbit"}], ",", "\[IndentingNewLine]", 
+           RowBox[{
+            RowBox[{
+             RowBox[{"Point", "[", 
+              RowBox[{"Comp2Real", "[", 
+               RowBox[{"Klein2Poinc", "[", "#", "]"}], "]"}], "]"}], "&"}], "/@",
+             "orbit"}]}], "]"}], ",", "Thin", ",", "\[IndentingNewLine]", 
+         RowBox[{"If", "[", 
+          RowBox[{"showlines", ",", "\[IndentingNewLine]", 
+           RowBox[{"If", "[", 
+            RowBox[{
+             RowBox[{"model", "\[Equal]", "\"\<Klein\>\""}], ",", 
+             "\[IndentingNewLine]", 
+             RowBox[{"Line", "@", "orbit"}], ",", "\[IndentingNewLine]", 
+             RowBox[{"Table", "[", 
+              RowBox[{
+               RowBox[{"DiskGeodesicArc", "[", 
+                RowBox[{"Klein2Poinc", "/@", 
+                 RowBox[{"{", 
+                  RowBox[{
+                   RowBox[{"orbit", "[", 
+                    RowBox[{"[", "i", "]"}], "]"}], ",", 
+                   RowBox[{"orbit", "[", 
+                    RowBox[{"[", 
+                    RowBox[{"i", "+", "1"}], "]"}], "]"}]}], "}"}]}], "]"}], 
+               ",", 
+               RowBox[{"{", 
+                RowBox[{"i", ",", 
+                 RowBox[{
+                  RowBox[{"Length", "[", "orbit", "]"}], "-", "1"}]}], 
+                "}"}]}], "]"}]}], "\[IndentingNewLine]", "]"}]}], "]"}], ",", 
+         "\[IndentingNewLine]", "Red", ",", 
+         RowBox[{"Point", "[", "aPt", "]"}]}], "}"}], "]"}], ",", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{"ptInside", "[", "ptToMap", "]"}], ",", 
+        RowBox[{"Graphics", "[", " ", 
+         RowBox[{"Text", "[", 
+          RowBox[{
+           RowBox[{"Style", "[", 
+            RowBox[{
+            "\"\<Point should lie outside the Billiards Table\>\"", ",", 
+             "18"}], "]"}], ",", "Center"}], "]"}], " ", "]"}], ",", 
+        RowBox[{"Graphics", "[", 
+         RowBox[{"Text", "[", "\"\<\>\"", "]"}], "]"}]}], " ", "]"}]}], 
+     "\[IndentingNewLine]", "]"}]}], ",", "\[IndentingNewLine]", 
+   "\[IndentingNewLine]", 
+   RowBox[{"{", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"aPt", ",", 
+       RowBox[{"{", 
+        RowBox[{"0", ",", 
+         RowBox[{"-", "0.8"}]}], "}"}]}], "}"}], ",", "Locator"}], "}"}], ",", 
+   RowBox[{"{", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"Iterations", ",", "20"}], "}"}], ",", "1", ",", "200", ",", 
+     "1"}], "}"}], ",", 
+   RowBox[{"{", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"model", ",", "\"\<Poincare\>\"", ",", "\"\<Model\>\""}], "}"}],
+      ",", 
+     RowBox[{"{", 
+      RowBox[{"\"\<Poincare\>\"", ",", "\"\<Klein\>\""}], "}"}]}], "}"}], ",",
+    "\[IndentingNewLine]", 
+   RowBox[{"{", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"showlines", ",", "False", ",", "\"\<Show Lines\>\""}], "}"}], 
+     ",", 
+     RowBox[{"{", 
+      RowBox[{"False", ",", "True"}], "}"}]}], "}"}], ",", 
+   RowBox[{"{", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"depth", ",", "20", ",", "\"\<Depth\>\""}], "}"}], ",", "1", 
+     ",", "50", ",", "1"}], "}"}], ",", 
+   RowBox[{"{", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"noOfSides", ",", "3"}], "}"}], ",", "3", ",", "10", ",", "1"}],
+     "}"}]}], "]"}]], "Input",
+ CellChangeTimes->{{3.583848884482369*^9, 3.58384888572344*^9}, 
+   3.584100288566538*^9, {3.58410033127398*^9, 3.5841003340501394`*^9}, {
+   3.584100394236582*^9, 3.5841003970617433`*^9}, {3.584106758266486*^9, 
+   3.584106843359353*^9}, 3.584108412851123*^9, {3.584108449582224*^9, 
+   3.584108482686117*^9}, {3.5841085370792284`*^9, 3.584108568118004*^9}, {
+   3.5841088875888367`*^9, 3.5841088996632576`*^9}, {3.584108992623821*^9, 
+   3.584109018909867*^9}, {3.584182149738273*^9, 3.584182155695614*^9}, {
+   3.584205048372977*^9, 3.5842050874198456`*^9}, {3.5842060078682623`*^9, 
+   3.5842060319703045`*^9}, {3.5842061426056986`*^9, 
+   3.5842061474885073`*^9}, {3.5847073227487416`*^9, 
+   3.5847073233467755`*^9}, {3.584707608038059*^9, 3.584707611131236*^9}, {
+   3.5847168013258667`*^9, 3.584716839214034*^9}, {3.584716881074428*^9, 
+   3.584716903454708*^9}, {3.584716934654493*^9, 3.5847169370146275`*^9}, {
+   3.5847170894653473`*^9, 3.5847170911634445`*^9}, {3.584717125224393*^9, 
+   3.584717128461578*^9}, {3.5847171641286182`*^9, 3.58471718426877*^9}, {
+   3.5847206683160458`*^9, 3.5847208387647953`*^9}, {3.5847222252030945`*^9, 
+   3.58472226918161*^9}, {3.584722643956046*^9, 3.584722653034566*^9}, {
+   3.584722890574152*^9, 3.5847229086601863`*^9}, {3.5847231847059755`*^9, 
+   3.5847232771102605`*^9}, {3.5847234147711344`*^9, 3.584723420548465*^9}, {
+   3.5847234919975514`*^9, 3.5847235134657793`*^9}, {3.584723597763601*^9, 
+   3.5847236382689176`*^9}, {3.584724071120675*^9, 3.584724075012898*^9}, {
+   3.584724481664157*^9, 3.584724501598297*^9}, {3.584724550881116*^9, 
+   3.5847245524752073`*^9}, {3.5848863681011066`*^9, 
+   3.5848863711431117`*^9}, {3.5848866531760073`*^9, 3.584886689976472*^9}, {
+   3.5848927720096054`*^9, 3.5848928469578924`*^9}}]
+}, Open  ]]
+},
+WindowSize->{740, 751},
+WindowMargins->{{12, Automatic}, {Automatic, 24}},
+FrontEndVersion->"8.0 for Mac OS X x86 (32-bit, 64-bit Kernel) (February 23, \
+2011)",
+StyleDefinitions->"Default.nb"
+]
+(* End of Notebook Content *)
+
+(* Internal cache information *)
+(*CellTagsOutline
+CellTagsIndex->{}
+*)
+(*CellTagsIndex
+CellTagsIndex->{}
+*)
+(*NotebookFileOutline
+Notebook[{
+Cell[CellGroupData[{
+Cell[579, 22, 98, 1, 34, "Subsection"],
+Cell[680, 25, 9557, 217, 763, "Input"]
+}, Open  ]]
+}
+]
+*)
+
+(* End of internal cache information *)
+
