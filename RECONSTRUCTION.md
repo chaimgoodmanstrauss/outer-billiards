@@ -73,22 +73,38 @@ the user asked for: an animated slider for the radius of the regular polygon tha
 - **Radius slider** (0.05–3), with **stops** where the interior angle α = π/n:
   α(r) = 2 arctan(1 / (cosh r · tan(π/k))) (from cosh r = cot(π/k) cot(α/2)), so the stop for n is
   r_n = arccosh(cot(π/k) / tan(π/2n)), for every n with π/n < (k−2)π/k. Stops show as ticks under the slider, a drag
-  within 6 px of one snaps to it, and the readout shows "angle π/n" there (π/x.xx elsewhere).
-- **Animation** (stop/go in the File panel, Space): the radius sweeps up and down at 0.25 per second and holds 0.9 s
+  within 6 px of one snaps to it. No text on the panel: the slider's hover tip gives the radius and "interior angle
+  π/n" (π/x.xx off a stop). A saved radius within 2e-5 of a stop is that stop exactly (saved states keep 5 decimals).
+- **Animation** (stop/go beside the radius slider and in the File panel, Space): the radius sweeps up and down at 0.25 per second and holds 0.9 s
   at each stop.
 - Leopard layout from Dummy Display: title over the view, panels Polygon (sides 3–10 as icons, radius slider), Orbit
-  and web (iterations, depth, show lines), Model (Poincaré / Klein), File (save PNG with state, load, undo, redo,
+  and web (icon toggles: starting point, orbit, lines along it), Model (Poincaré / Klein), File (save PNG with state, load, undo, redo,
   stop/go, full screen, saved tray), About (floating). Cmd-Opt-C copies state; state is remembered.
-- Default: the right-angled pentagon (k = 5 at its π/2 stop), point (0, −0.8), depth 20, 20 iterations.
-- The web is capped at 40,000 segments.
+- Default: the right-angled pentagon (k = 5 at its π/2 stop), point (0, −0.8).
+- **The orbit** runs until it comes back to its start or is exhausted (20,000 points, a singular line, numerical
+  infinity); the notebook's Iterations control is gone. Its dots are small (1.9 px) and finer where they crowd:
+  1.9/√n px for n dots in the same 8 px square, at least 0.45. The starting point and the orbit can each be hidden.
+- **The web is drawn on the GPU** (WebGL2 fragment shader in `index.html`): each pixel follows its own orbit for
+  depth + 1 steps on the hyperboloid, carrying its two screen derivatives, and keeps the least screen distance to the
+  two lines bounding the wedge it is in at each step; that distance is the distance to the web, drawn as a 0.7 px
+  line. The depth is not a control (user: "these are always max, to reason"): 400, or 150 and one sample per CSS
+  pixel while the radius moves. Without WebGL2 (or with
+  `?cpu`) the notebook's segment web of `billiards.js` is drawn, depth 50, capped at 40,000 segments.
+- **Regions**: a click on the view colours the region under it and all its images, a click on a coloured region
+  turns it off; press and hold opens the kit's colour picker in the kit's pop-up (`cgsUI.popOn`). A region is a point
+  and a colour; its cells are `OB.cell` (the points turning about the same vertices for depth + 1 steps: a convex
+  Klein polygon, clipped by each step's two lines pulled back) around every point of the seed's forward orbit and,
+  if that doesn't close up, its backward orbit (1,500 points each way, 120 ms; 150 and 8 ms while the radius moves).
+  A drag moves the starting point (a press alone no longer does).
 - The radius slider is a native `<input type=range>` (accent colour only): the kit has no continuous horizontal slider.
 
 ## Decisions
 
-- **Credit** (user, 2026-12-13): no credit to Chaim. The About panel names Ananya Uppal (the notebooks' collaborator;
-  she is the author on the Wolfram Demonstration draft `Hyp Billiards Demonstration 1.nb`), Sergei Tabachnikov, and
-  Lael Edwards-Costa's current work, "Outer length billiards on polygons", arXiv:2510.11869 (2025; a copy is in
-  `~/Archive/Paper Library/laelOuterBilliards.pdf`).
+- **Credit** (user, 2026-12-13): no credit to Chaim. The About panel reads "See: Lael Edwards-Costa,
+  Outer length billiards on polygons (2025)" (arXiv:2510.11869; a copy is in
+  `~/Archive/Paper Library/laelOuterBilliards.pdf`) and "Thanks to Sergei Tabachnikov and Ananya Uppal" (the
+  notebooks' collaborator, whom the user called "Amaya"; she is the author on the Wolfram Demonstration draft
+  `Hyp Billiards Demonstration 1.nb`). The notebooks are no longer mentioned there.
 
 ## Unknown
 

@@ -9,6 +9,11 @@ function halfTurn([cx, cy]) {
   return ([x, y]) => { const ip = x * C[0] + y * C[1] - C[2];
     const X = -x - 2 * ip * C[0], Y = -y - 2 * ip * C[1], T = -1 - 2 * ip * C[2]; return [X / T, Y / T]; };
 }
+// the same half-turn as a 3×3 matrix on (x, y, 1); its last coordinate stays positive on the disk
+function halfTurnMatrix([cx, cy]) {
+  const s = Math.sqrt(1 - cx * cx - cy * cy), a = cx / s, b = cy / s, c = 1 / s;
+  return [[-1 - 2 * a * a, -2 * a * b, 2 * a * c], [-2 * a * b, -1 - 2 * b * b, 2 * b * c], [-2 * a * c, -2 * b * c, -1 + 2 * c * c]];
+}
 // interior angle of the regular k-gon of circumradius r: cosh r = cot(π/k) cot(α/2)
 const angleOf = (k, r) => 2 * Math.atan(1 / (Math.cosh(r) * Math.tan(Math.PI / k)));
 // stops: radii where the interior angle is π/n
@@ -21,14 +26,14 @@ function stopsFor(k, rmin, rmax) { const out = [];
 function table(k, r) {
   const R = Math.tanh(r), V = [];   // Klein radius of the circumscribed circle is tanh r
   for (let i = 0; i < k; i++) V.push([R * Math.cos(2 * Math.PI * i / k), R * Math.sin(2 * Math.PI * i / k)]);
-  const rots = V.map(halfTurn);
+  const rots = V.map(halfTurn), mats = V.map(halfTurnMatrix);
   // rays: each edge's line beyond each of its ends, out to the circle at infinity
   const toCircle = (p, d) => { const a = d[0] * d[0] + d[1] * d[1], b = p[0] * d[0] + p[1] * d[1], c = p[0] * p[0] + p[1] * p[1] - 1;
     const t = (-b + Math.sqrt(b * b - a * c)) / a; return [p[0] + t * d[0], p[1] + t * d[1]]; };
   const rays = [];
   for (let i = 0; i < k; i++) { const a = V[i], b = V[(i + 1) % k], d = [b[0] - a[0], b[1] - a[1]];
     rays.push([b, toCircle(b, d)], [a, toCircle(a, [-d[0], -d[1]])]); }
-  const G = { V, rots, rays };
+  const G = { V, rots, mats, rays };
   // which rays are where the forward map jumps (the notebook's backward cone segments) and which where its inverse does
   const side = (ray, dir) => { const [a, b] = ray, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], nx = a[1] - b[1], ny = b[0] - a[0], l = Math.hypot(nx, ny) / 1e-6;
     const u = which(G, [m[0] + nx / l, m[1] + ny / l], dir), w = which(G, [m[0] - nx / l, m[1] - ny / l], dir); return u.join() !== w.join(); };
@@ -46,10 +51,68 @@ function which(G, p, dir) { const V = G.V, k = V.length, out = [];
 function inside(G, p) { if (p[0] * p[0] + p[1] * p[1] > 1) return true; const V = G.V, k = V.length;
   for (let i = 0; i < k; i++) if (cross(V[i], V[(i + 1) % k], p) <= 1e-13) return false; return true; }
 
-// the orbit (the notebook's MapPoint[1]); stops inside the table or on a singular line
-function orbit(G, p0, n) { const pts = []; let p = p0;
-  for (let i = 0; i < n && p; i++) { pts.push(p); if (inside(G, p)) break; const w = which(G, p, 1); p = w.length === 1 ? G.rots[w[0]](p) : null; }
+// the orbit (the notebook's MapPoint[1]), forward (dir 1) or backward (dir -1), carried on until it comes back to its
+// start (.closed), or is exhausted: cap points, the table, a singular line, or numerical infinity
+function orbit(G, p0, cap, dir = 1) { const pts = []; let p = p0; const tol = 1e-7 * Math.max(1e-6, 1 - p0[0] * p0[0] - p0[1] * p0[1]);
+  for (let i = 0; i < cap && p; i++) { pts.push(p); if (inside(G, p)) break; const w = which(G, p, dir); p = w.length === 1 ? G.rots[w[0]](p) : null;
+    if (p && Math.abs(p[0] - p0[0]) < tol && Math.abs(p[1] - p0[1]) < tol) { pts.closed = true; break; } }
   return pts; }
+
+// the region of the web around p: the points whose orbits turn about the same vertices as p's for `steps` steps.
+// A convex piece of the Klein disk, as a counter-clockwise list of [x, y, arc]: arc = 1 when the edge from that
+// corner to the next is an arc of the circle at infinity. Each step's two lines are pulled back to the first frame.
+function clipCell(poly, l) {
+  const f = q => l[0] * q[0] + l[1] * q[1] + l[2], n = poly.length, pieces = [];
+  const m = Math.hypot(l[0], l[1]);
+  if (poly.every(A => f(A) >= 0) && (m <= Math.abs(l[2]) || !poly.some(A => A[2]))) return poly;   // the line misses it
+  const pc = Math.atan2(l[1], l[0]), TAU = 2 * Math.PI, mod = a => ((a % TAU) + TAU) % TAU;
+  for (let i = 0; i < n; i++) { const A = poly[i], B = poly[(i + 1) % n];
+    if (A[2]) {            // an arc: cut it where the line crosses the circle (0, 1 or 2 places)
+      const aA = Math.atan2(A[1], A[0]), d = mod(Math.atan2(B[1], B[0]) - aA) || TAU, offs = [0];
+      if (m > Math.abs(l[2])) { const w = Math.acos(-l[2] / m); for (const ph of [pc - w, pc + w]) { const o = mod(ph - aA); if (o > 1e-12 && o < d - 1e-12) offs.push(o); } }
+      offs.sort((x, y) => x - y); offs.push(d);
+      for (let j = 0; j + 1 < offs.length; j++) { const mid = aA + (offs[j] + offs[j + 1]) / 2;
+        if (f([Math.cos(mid), Math.sin(mid)]) < 0) continue;
+        const at = o => o === 0 ? A : o === d ? B : [Math.cos(aA + o), Math.sin(aA + o)];
+        pieces.push([at(offs[j]), at(offs[j + 1]), 1]); }
+    } else { const fA = f(A), fB = f(B);
+      if (fA < 0 && fB < 0) continue;
+      const I = () => { const t = fA / (fA - fB); return [A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1])]; };
+      pieces.push(fA >= 0 && fB >= 0 ? [A, B, 0] : fA >= 0 ? [A, I(), 0] : [I(), B, 0]); }
+  }
+  const out = [];
+  pieces.forEach(([P, Q, arc], i) => { const N = pieces[(i + 1) % pieces.length][0];
+    if (arc || Math.hypot(Q[0] - P[0], Q[1] - P[1]) > 1e-10) out.push([P[0], P[1], arc]);
+    if (Math.hypot(Q[0] - N[0], Q[1] - N[1]) > 1e-10) out.push([Q[0], Q[1], 0]); });
+  return out.length > 1 ? out : [];
+}
+function cell(G, p, steps) {
+  const V = G.V, k = V.length; let poly = [[1, 0, 1], [0, 1, 1], [-1, 0, 1], [0, -1, 1]], M = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], q = p;
+  for (let j = 0; j < steps && poly.length; j++) {
+    if (inside(G, q)) break; const w = which(G, q, 1); if (w.length !== 1) break; const i = w[0], a = V[i];
+    for (const b of [V[(i + 1) % k], V[(i + k - 1) % k]]) {
+      const l = [a[1] - b[1], b[0] - a[0], a[0] * b[1] - a[1] * b[0]];           // cross(q, a, b) >= 0, as a line
+      poly = clipCell(poly, [0, 1, 2].map(c => l[0] * M[0][c] + l[1] * M[1][c] + l[2] * M[2][c]));
+    }
+    const R = G.mats[i]; M = R.map(row => [0, 1, 2].map(c => row[0] * M[0][c] + row[1] * M[1][c] + row[2] * M[2][c]));
+    const s = Math.max(Math.abs(M[2][2]), 1); if (s > 1e6) M = M.map(row => row.map(x => x / s));   // only the lines' directions matter
+    q = G.rots[i](q);
+  }
+  return poly;
+}
+function inCell(poly, p) { if (!poly.length || p[0] * p[0] + p[1] * p[1] >= 1) return false;
+  for (let i = 0; i < poly.length; i++) if (!poly[i][2] && cross(p, poly[i], poly[(i + 1) % poly.length]) < 0) return false; return true; }
+// a region and all its images: the cells around p's forward orbit and, unless that closes up, its backward orbit
+// (up to cap points each way, and for at most ms milliseconds)
+function images(G, p, steps, cap, ms = 1e9) {
+  if (p[0] * p[0] + p[1] * p[1] >= 1 || inside(G, p)) return [];
+  const f = orbit(G, p, cap, 1), pts = f.closed ? f : f.concat(orbit(G, p, cap, -1).slice(1));
+  const out = [], t0 = Date.now();
+  for (let i = 0; i < pts.length; i++) { const q = pts[i];
+    if (q[0] * q[0] + q[1] * q[1] < 1 && !inside(G, q)) { const c = cell(G, q, steps); if (c.length) out.push(c); }
+    if ((i & 7) === 7 && Date.now() - t0 > ms) break; }
+  return out;
+}
 
 // the web: the forward map's singular rays, carried back again and again by the inverse map, each piece split where
 // the inverse map jumps (the notebook's makeAlternateSegmentList / makeAlternateNewSegments)
@@ -75,6 +138,6 @@ function web(G, depth, maxSeg) {
   return out;
 }
 
-const OB = { poinc2klein, klein2poinc, halfTurn, angleOf, stopsFor, table, which, inside, orbit, web };
+const OB = { poinc2klein, klein2poinc, halfTurn, angleOf, stopsFor, table, which, inside, orbit, web, cell, inCell, images };
 if (typeof module !== 'undefined') module.exports = OB; else window.OB = OB;
 })();

@@ -4,25 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Hyperbolic Outer Billiards</title>
-<link rel="stylesheet" href="https://chaimgoodmanstrauss.com/cgs-ui.css?v=2026121211">
-<script src="https://chaimgoodmanstrauss.com/cgs-ui.js?v=2026121211"></script>
-<script src="billiards.js?v=1"></script>
+<link rel="stylesheet" href="https://chaimgoodmanstrauss.com/cgs-ui.css?v=2026121301">
+<script src="https://chaimgoodmanstrauss.com/cgs-ui.js?v=2026121301"></script>
+<script src="billiards.js?v=2"></script>
 <style>
   /* app-only: the view (the notebook's gray background) and the sliders. Every other control comes from cgs-ui.css. */
   .cgs-stage { background: #8a8d94; }
   #view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
-  .ob-slider { margin: 4px 0 12px; font-size: var(--cgs-small); }
-  .ob-slider .ob-val { display: flex; justify-content: space-between; gap: 8px; }
+  .ob-slider { margin: 4px 0 12px; }
   .ob-slider input[type=range] { width: 100%; margin: 6px 0 0; accent-color: var(--cgs-accent); }
+  .ob-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  .ob-row .ob-slider { flex: 1; min-width: 0; margin: 0; }
+  .ob-row .cgs-ib { flex: none; }
   /* stops (interior angle π/n) as ticks under the radius slider; 8px = half the native thumb */
   #ticks { position: relative; height: 12px; margin: 0 8px; }
   #ticks i { position: absolute; top: 0; width: 2px; height: 10px; margin-left: -1px; background: var(--cgs-text-muted); }
+  .ob-pick { width: 230px; margin: 0; padding: 6px; box-sizing: border-box; }
 </style>
 </head>
 <body class="cgs-app cgs-phonecanvas">
 
 <div class="cgs-stage" id="stage">
-  <canvas id="view" aria-label="Billiards table: press or drag to place the starting point"></canvas>
+  <canvas id="view" aria-label="Billiards table: click a region to colour it and all its images, press and hold for its colour, drag to move the starting point"></canvas>
   <div class="cgs-apptitle cgs-nolinks"><h1 class="cgs-big">Hyperbolic Outer Billiards</h1></div>
 </div>
 
@@ -37,7 +40,7 @@
           <button class="cgs-ib" data-cgs-icon="load" id="load" data-tip="Load a saved picture" aria-label="Load a saved picture"></button>
           <button class="cgs-ib" data-cgs-icon="undo" id="undo" data-tip="Undo" aria-label="Undo"></button>
           <button class="cgs-ib" data-cgs-icon="redo" id="redo" data-tip="Redo" aria-label="Redo"></button>
-          <button class="cgs-ib" id="go" data-tip="Animate the radius (Space)" aria-label="Animate the radius"></button>
+          <button class="cgs-ib ob-go" data-tip="Animate the radius (Space)" aria-label="Animate the radius"></button>
           <button class="cgs-ib cgs-fs" data-cgs-icon="fullscreen" data-tip="Full screen (F)" aria-label="Full screen"></button>
           <button class="cgs-ib cgs-fsx" data-cgs-icon="exitFullscreen" data-tip="Exit full screen" aria-label="Exit full screen"></button>
         </div>
@@ -50,10 +53,12 @@
       <button type="button" class="cgs-ptog" data-tip="Polygon" aria-label="Polygon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l8.1 5.9-3.1 9.6H7l-3.1-9.6z"/></svg></button>
       <div class="cgs-pbody">
         <div id="sides"></div>
-        <div class="ob-slider" style="margin-top:12px">
-          <div class="ob-val"><span id="rval"></span><span id="aval"></span></div>
-          <input type="range" id="radius" min="0.05" max="3" step="0.0005" aria-label="Radius of the polygon">
-          <div id="ticks"></div>
+        <div class="ob-row">
+          <button class="cgs-ib ob-go" data-tip="Animate the radius (Space)" aria-label="Animate the radius"></button>
+          <div class="ob-slider">
+            <input type="range" id="radius" min="0.05" max="3" step="0.0005" aria-label="Radius of the polygon" data-tip="Radius of the polygon">
+            <div id="ticks"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -61,15 +66,11 @@
     <section class="cgs-plate cgs-cpanel" data-key="orbit" data-name="orbit">
       <button type="button" class="cgs-ptog" data-tip="Orbit and web" aria-label="Orbit and web"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5 9l7 3-4 7M12 12l7-5"/><circle cx="5" cy="9" r="1" fill="currentColor"/><circle cx="8" cy="19" r="1" fill="currentColor"/><circle cx="19" cy="7" r="1" fill="currentColor"/></svg></button>
       <div class="cgs-pbody">
-        <div class="ob-slider">
-          <div class="ob-val"><span>Iterations</span><span id="itval"></span></div>
-          <input type="range" id="iters" min="1" max="200" step="1" aria-label="Iterations">
+        <div class="cgs-icons">
+          <button class="cgs-ib" id="dot" data-tip="Starting point" aria-label="Starting point"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/></svg></button>
+          <button class="cgs-ib" id="orb" data-tip="Orbit of the point" aria-label="Orbit of the point"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="5" cy="16" r="1.7"/><circle cx="8" cy="8" r="1.7"/><circle cx="15" cy="5" r="1.7"/><circle cx="19.5" cy="11" r="1.7"/><circle cx="14" cy="18.5" r="1.7"/></g></svg></button>
+          <button class="cgs-ib" id="lines" data-tip="Lines along the orbit" aria-label="Lines along the orbit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 16L8 8l7-3 4.5 6-5.5 7.5"/><g fill="currentColor" stroke="none"><circle cx="5" cy="16" r="1.7"/><circle cx="8" cy="8" r="1.7"/><circle cx="15" cy="5" r="1.7"/><circle cx="19.5" cy="11" r="1.7"/><circle cx="14" cy="18.5" r="1.7"/></g></svg></button>
         </div>
-        <div class="ob-slider">
-          <div class="ob-val"><span>Depth</span><span id="dval"></span></div>
-          <input type="range" id="depth" min="1" max="50" step="1" aria-label="Depth of the web">
-        </div>
-        <div class="cgs-btns"><button class="cgs-btn" id="lines">Show lines</button></div>
       </div>
     </section>
 
@@ -81,9 +82,8 @@
     <section class="cgs-plate cgs-cpanel cgs-floatpanel" data-key="about" data-name="about">
       <button type="button" class="cgs-ptog" data-tip="About" aria-label="About"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
       <div class="cgs-pbody" style="font-size:var(--cgs-small);padding:2px 6px">
-        After the 2013 Mathematica notebooks <i>outerBilliardsSetup.nb</i> and <i>outerBilliardsManipulate.nb</i>, with Ananya Uppal.
-        <p style="margin:10px 0 0">With thanks to Sergei Tabachnikov, and to Lael Edwards-Costa's current work:
-        <a href="https://arxiv.org/abs/2510.11869" target="_blank" rel="noopener"><i>Outer length billiards on polygons</i></a> (2025).</p>
+        See: Lael Edwards-Costa, <a href="https://arxiv.org/abs/2510.11869" target="_blank" rel="noopener"><i>Outer length billiards on polygons</i></a> (2025).
+        <p style="margin:10px 0 0">Thanks to Sergei Tabachnikov and Ananya Uppal.</p>
       </div>
     </section>
   </div>
@@ -94,32 +94,110 @@ const SLUG = 'outer-billiards';
 const cv = document.getElementById('view'), ctx = cv.getContext('2d'), stage = document.getElementById('stage');
 const $ = id => document.getElementById(id);
 const RMIN = 0.05, RMAX = 3, MAXSEG = 40000;
+const OCAP = 20000;                                  // the orbit runs until it closes up or this many points
+const RCAP = 1500, RCAP_MOVING = 150;                // images of a region, each way (fewer while the radius moves)
 
-// ---- state (the Manipulate's controls, plus the radius) ----
-const DEFAULT = { k: 5, r: +Math.acosh(1 / Math.tan(Math.PI / 5)).toFixed(5),   // the right-angled pentagon (stop π/2)
-  iters: 20, depth: 20, model: 'poincare', lines: false, pt: [0, -0.8] };
+// ---- the web on the GPU: every pixel follows its own orbit and keeps its distance to the nearest singular line ----
+// (the CPU web of billiards.js is the fallback, and what ?cpu shows)
+const FRAG = `#version 300 es
+precision highp float;
+uniform int uK, uSteps, uModel; uniform vec3 uC[10], uL[10]; uniform vec2 uCenter; uniform float uD, uHalf; uniform vec3 uInk;
+out vec4 o;
+float md(vec3 a, vec3 b) { return a.x * b.x + a.y * b.y - a.z * b.z; }
+void main() {
+  vec2 z = (gl_FragCoord.xy - uCenter) / uD; float r2 = dot(z, z);
+  if (r2 >= 1.) { o = vec4(0.); return; }
+  vec3 p, u, v;                                      // the point on the hyperboloid, and its derivatives along screen x and y
+  if (uModel == 0) { float w = 1. / (1. - r2); p = vec3(2. * z, 1. + r2) * w;
+    u = (vec3(2., 0., 2. * z.x) + p * 2. * z.x) * w; v = (vec3(0., 2., 2. * z.y) + p * 2. * z.y) * w; }
+  else { float w = inversesqrt(1. - r2); vec3 q = vec3(z, 1.); p = q * w;
+    u = vec3(w, 0., 0.) + q * (z.x * w * w * w); v = vec3(0., w, 0.) + q * (z.y * w * w * w); }
+  float m = 1e9;
+  for (int j = 0; j < 1000; j++) { if (j >= uSteps) break;
+    int idx = -1; float sa = 0., sb = 0., prev = dot(uL[uK - 1], p);
+    for (int i = 0; i < 10; i++) { if (i >= uK) break; float s = dot(uL[i], p); if (s >= 0. && prev < 0.) { idx = i; sa = s; sb = prev; } prev = s; }
+    if (idx < 0) break;                              // in the table
+    vec3 La = uL[idx], Lb = uL[(idx + uK - 1) % uK];
+    m = min(m, min(abs(sa) / length(vec2(dot(La, u), dot(La, v))), abs(sb) / length(vec2(dot(Lb, u), dot(Lb, v)))));
+    vec3 C = uC[idx]; p = -p - 2. * md(p, C) * C; u = -u - 2. * md(u, C) * C; v = -v - 2. * md(v, C) * C;
+    if (p.z > 1e6) break;                            // lost at infinity
+  }
+  float px = m * uD, a = clamp(uHalf + .5 - px, 0., 1.) - clamp(.5 - uHalf - px, 0., 1.);
+  o = vec4(uInk * a, a);
+}`;
+const glc = document.createElement('canvas');
+let gl = null, glU = null, glKey = '';
+function glInit() {
+  gl = /[?&]cpu\b/.test(location.search) ? null : glc.getContext('webgl2', { premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true });
+  if (!gl) return;
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  try {
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){ gl_Position = vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 0., 1.); }'));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+    gl.useProgram(pr); glU = {};
+    for (const n of ['uK', 'uSteps', 'uModel', 'uC', 'uL', 'uCenter', 'uD', 'uHalf', 'uInk']) glU[n] = gl.getUniformLocation(pr, n);
+  } catch (e) { console.warn('Outer Billiards: no GPU web, drawing it on the CPU.', e); gl = null; }
+  glKey = '';
+}
+glInit();
+glc.addEventListener('webglcontextlost', e => { e.preventDefault(); glKey = 'lost'; });
+glc.addEventListener('webglcontextrestored', glInit);
+// the web's depth is not a control: always as deep as is reasonable (less while the radius moves, and on the CPU)
+const depth = () => !gl ? 50 : moving() ? 150 : 400;
+function gpuWeb(w, h, q, H) {
+  const key = [gen, depth(), S.model, w, h, q, cx0, cy0, D].join();
+  if (key === glKey || glKey === 'lost') return; glKey = key;
+  if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
+  const V = G.V, C = new Float32Array(30), L = new Float32Array(30);
+  V.forEach((a, i) => { const s = Math.sqrt(1 - a[0] * a[0] - a[1] * a[1]), b = V[(i + 1) % V.length];
+    C.set([a[0] / s, a[1] / s, 1 / s], 3 * i);
+    const l = [a[1] - b[1], b[0] - a[0], a[0] * b[1] - a[1] * b[0]], n = Math.sqrt(l[0] * l[0] + l[1] * l[1] - l[2] * l[2]); L.set(l.map(x => x / n), 3 * i); });
+  gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform1i(glU.uK, V.length); gl.uniform1i(glU.uSteps, depth() + 1); gl.uniform1i(glU.uModel, S.model === 'klein' ? 1 : 0);
+  gl.uniform3fv(glU.uC, C); gl.uniform3fv(glU.uL, L); gl.uniform2f(glU.uCenter, cx0 * q, (H - cy0) * q);
+  gl.uniform1f(glU.uD, D * q); gl.uniform1f(glU.uHalf, .35 * q); gl.uniform3f(glU.uInk, 0x1f / 255, 0x7a / 255, 0x1f / 255);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+// ---- state (the Manipulate's controls, plus the radius and the coloured regions) ----
+const DEFAULT = { k: 5, r: Math.acosh(1 / Math.tan(Math.PI / 5)),   // the right-angled pentagon (stop π/2)
+  model: 'poincare', lines: false, dot: true, orb: true, pt: [0, -0.8], regions: [] };
 const S = JSON.parse(JSON.stringify(DEFAULT));
-const snap = () => ({ k: S.k, r: +S.r.toFixed(5), iters: S.iters, depth: S.depth, model: S.model, lines: S.lines, pt: S.pt.map(x => +x.toFixed(5)) });
+const r3 = x => +x.toFixed(3);
+const snap = () => ({ k: S.k, r: +S.r.toFixed(5), model: S.model, lines: S.lines, dot: S.dot, orb: S.orb, pt: S.pt.map(x => +x.toFixed(5)),
+  regions: S.regions.map(g => ({ pt: g.pt.map(x => +x.toFixed(6)), c: { h: r3(g.c.h), s: r3(g.c.s), v: r3(g.c.v), a: r3(g.c.a ?? 1) } })) });
 let undo = [], redo = [];
 function commit() { const s = JSON.stringify(snap()); if (undo.at(-1) !== s) { undo.push(s); if (undo.length > 200) undo.shift(); redo = []; } buttons(); remember(); }
 const remember = () => localStorage.setItem(SLUG + '-state', JSON.stringify(snap()));
+// a stored, pasted or loaded state is checked field by field: anything missing or not a finite number keeps its value
 function applyState(o) {
-  for (const key in DEFAULT) if (o[key] !== undefined) S[key] = JSON.parse(JSON.stringify(o[key]));
-  S.k = Math.max(3, Math.min(10, S.k | 0)); S.r = Math.max(RMIN, Math.min(RMAX, +S.r));
+  o = o && typeof o === 'object' ? o : {};
+  const num = (v, old, lo, hi) => v !== undefined && v !== null && v !== '' && Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v)) : old;
+  S.k = Math.round(num(o.k, S.k, 3, 10)); S.r = num(o.r, S.r, RMIN, RMAX);
+  for (const st of OB.stopsFor(S.k, RMIN, RMAX)) if (Math.abs(st.r - S.r) < 2e-5) S.r = st.r;   // a saved stop (5 decimals) is the stop exactly
+  if (o.model === 'poincare' || o.model === 'klein') S.model = o.model;
+  for (const f of ['lines', 'dot', 'orb']) if (typeof o[f] === 'boolean') S[f] = o[f];
+  const isPt = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && Math.hypot(...p) < 1;
+  if (isPt(o.pt)) S.pt = o.pt.slice();
+  if (Array.isArray(o.regions)) S.regions = o.regions.filter(g => g && isPt(g.pt)).slice(0, 60).map(g => { const c = g.c && typeof g.c === 'object' ? g.c : {};
+    return { pt: g.pt.slice(), c: { h: num(c.h, 0, 0, 1), s: num(c.s, .55, 0, 1), v: num(c.v, .95, 0, 1), a: num(c.a, 1, 0, 1) } }; });
+  cgsUI.closePopMenu();
   sides.set(String(S.k)); models.set(S.model); syncControls(); dirty = true; buttons(); remember();
 }
 
 // ---- the maths is in billiards.js ----
 const { poinc2klein, klein2poinc, angleOf } = OB;
 const stopsFor = k => OB.stopsFor(k, RMIN, RMAX);
-let G = null;
-const setupTable = () => { G = OB.table(S.k, S.r); };
+let G = null, gen = 0;                               // gen: counts the tables built, for the caches
+const setupTable = () => { G = OB.table(S.k, S.r); gen++; };
 const inside = p => OB.inside(G, p);
-const orbitOf = p0 => OB.orbit(G, p0, S.iters);
-const buildWeb = () => OB.web(G, S.depth, MAXSEG);
+const buildWeb = () => OB.web(G, depth(), MAXSEG);
 
 // ---- drawing ----
-let dirty = true, web = [], orbit = [];
+let dirty = true, web = [], orbit = [], orbitKey = '';
 let cx0 = 0, cy0 = 0, D = 1;                        // disk centre and radius in css px
 const toScr = ([x, y]) => [cx0 + D * x, cy0 - D * y];
 const toDisk = (X, Y) => [(X - cx0) / D, (cy0 - Y) / D];
@@ -138,60 +216,83 @@ function geo(a, b, move = true) {
   let dl = a2 - a1; while (dl > Math.PI) dl -= 2 * Math.PI; while (dl < -Math.PI) dl += 2 * Math.PI;
   if (move) ctx.moveTo(...A); ctx.arc(C[0], C[1], rad * D, a1, a2, dl < 0);
 }
+// a region (billiards.js cell: counter-clockwise, some edges arcs of the circle at infinity), added to the current path
+function cellPath(c) {
+  ctx.moveTo(...toScr(disp(c[0])));
+  c.forEach((A, i) => { const B = c[(i + 1) % c.length];
+    if (A[2]) ctx.arc(cx0, cy0, D, -Math.atan2(A[1], A[0]), -Math.atan2(B[1], B[0]), true); else geo(A, B, false); });
+  ctx.closePath();
+}
+// the coloured regions: each is a point (Klein) and a colour; its cells (it and all its images) are worked out per table
+const hsv2rgb = (h, s, v) => { const f = n => { const k = (n + h * 6) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return [f(5), f(3), f(1)]; };
+const css = c => `rgba(${hsv2rgb(c.h, c.s, c.v).map(x => Math.round(x * 255))},${c.a ?? 1})`;
+const cellCache = new WeakMap();
+const moving = () => playing || sliding;
+function cellsOf(g) {
+  const key = gen + '|' + moving(); let e = cellCache.get(g);
+  if (!e || e.key !== key) cellCache.set(g, e = { key, cells: OB.images(G, g.pt, depth() + 1, moving() ? RCAP_MOVING : RCAP, moving() ? 8 : 120) });
+  return e.cells;
+}
 function draw() {
   const dpr = devicePixelRatio || 1, W = stage.clientWidth, H = stage.clientHeight;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
   const top = innerWidth < 700 ? 64 : 0;            // phone: keep the disk under the title
-  D = Math.min(W, H - top) / 2 - 10; cx0 = W / 2; cy0 = top + (H - top) / 2;
-  if (dirty) { setupTable(); web = buildWeb(); dirty = false; }
-  const kp = S.model === 'klein' ? S.pt : poinc2klein(S.pt);
-  orbit = orbitOf(kp);
+  D = Math.max(1, Math.min(W, H - top) / 2 - 10); cx0 = W / 2; cy0 = top + (H - top) / 2;
+  if (dirty) { setupTable(); if (!gl) web = buildWeb(); dirty = false; }
+  const kp = S.model === 'klein' ? S.pt : poinc2klein(S.pt), ok = gen + '|' + kp;
+  if (ok !== orbitKey) { orbitKey = ok; orbit = OB.orbit(G, kp, OCAP); }
   // disk
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx0, cy0, D, 0, 7); ctx.fill();
-  // web
-  ctx.lineWidth = .7; ctx.strokeStyle = '#1f7a1f'; ctx.beginPath(); for (const [a, b] of web) geo(a, b); ctx.stroke();
+  // coloured regions, under the web
+  for (const g of S.regions) { const cells = cellsOf(g); if (!cells.length) continue; ctx.fillStyle = css(g.c); ctx.beginPath(); cells.forEach(cellPath); ctx.fill(); }
+  // web: from the GPU (at screen-pixel size while the radius moves), or the CPU's segments
+  if (gl) { const q = moving() ? Math.min(dpr, 1) : dpr; gpuWeb(Math.round(W * q), Math.round(H * q), q, H); ctx.drawImage(glc, 0, 0, W, H); }
+  else { ctx.lineWidth = .7; ctx.strokeStyle = '#1f7a1f'; ctx.beginPath(); for (const [a, b] of web) geo(a, b); ctx.stroke(); }
   // table: pink with the point inside it, green otherwise; cone lines blue (backward) and red (forward)
-  const V = G.V, isIn = inside(kp);
+  const V = G.V, isIn = S.dot && inside(kp);
   ctx.beginPath(); ctx.moveTo(...toScr(disp(V[0]))); V.forEach((v, i) => geo(v, V[(i + 1) % V.length], false)); ctx.closePath();
   ctx.fillStyle = isIn ? 'rgba(255,170,190,.8)' : 'rgba(0,200,0,.5)'; ctx.fill();
   ctx.lineWidth = 1; ctx.strokeStyle = '#000'; ctx.stroke();
   ctx.strokeStyle = '#2742d6'; ctx.beginPath(); for (const [a, b] of G.fwdSing) geo(a, b); ctx.stroke();
   ctx.strokeStyle = '#d62727'; ctx.beginPath(); for (const [a, b] of G.bwdSing) geo(a, b); ctx.stroke();
   ctx.strokeStyle = '#999'; ctx.beginPath(); ctx.arc(cx0, cy0, D, 0, 7); ctx.stroke();
-  // orbit
-  if (S.lines && orbit.length > 1) { ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1; ctx.beginPath(); for (let i = 0; i + 1 < orbit.length; i++) geo(orbit[i], orbit[i + 1]); ctx.stroke(); }
-  ctx.fillStyle = '#000'; for (const p of orbit) { const [x, y] = toScr(disp(p)); ctx.beginPath(); ctx.arc(x, y, 2.6, 0, 7); ctx.fill(); }
-  const [px, py] = toScr(S.pt); ctx.fillStyle = '#e00'; ctx.beginPath(); ctx.arc(px, py, 5, 0, 7); ctx.fill();
+  // orbit: small dots, finer where they crowd (by how many share an 8px square)
+  if (S.orb) {
+    if (S.lines && orbit.length > 1) { ctx.strokeStyle = `rgba(0,0,0,${Math.max(.03, Math.min(.6, 240 / orbit.length))})`; ctx.lineWidth = orbit.length > 400 ? .5 : 1; ctx.beginPath();   // fainter the longer the orbit
+      for (let i = 0; i + 1 < orbit.length; i++) geo(orbit[i], orbit[i + 1]); if (orbit.closed) geo(orbit.at(-1), orbit[0]); ctx.stroke(); }
+    const pts = orbit.map(p => toScr(disp(p))), cell = ([x, y]) => Math.floor(x / 8) * 8192 + Math.floor(y / 8), n = new Map();
+    for (const p of pts) { const c = cell(p); n.set(c, (n.get(c) || 0) + 1); }
+    ctx.fillStyle = '#000'; ctx.beginPath();
+    for (const p of pts) { const r = Math.max(.45, 1.9 / Math.sqrt(n.get(cell(p)))); ctx.moveTo(p[0] + r, p[1]); ctx.arc(p[0], p[1], r, 0, 7); }
+    ctx.fill();
+  }
+  if (S.dot) { const [px, py] = toScr(S.pt); ctx.fillStyle = '#e00'; ctx.beginPath(); ctx.arc(px, py, 5, 0, 7); ctx.fill(); }
   if (isIn) { ctx.fillStyle = '#000'; ctx.font = '600 18px ' + getComputedStyle(document.body).getPropertyValue('--cgs-font');
     ctx.textAlign = 'center'; ctx.fillText('Point should lie outside the Billiards Table', cx0, cy0 + D + (H - cy0 - D > 30 ? 24 : -24)); }
 }
 
-// ---- radius slider: stops where the interior angle is π/n; animation pauses at each ----
-let stops = [];
+// ---- sliders (no text on the panel: the values are in the hover tips). Radius: stops where the interior angle is π/n; animation pauses at each ----
+let stops = [], sliding = false;
 const rIn = $('radius'), ticks = $('ticks');
 function syncControls() {
   stops = stopsFor(S.k);
   ticks.innerHTML = stops.map(s => `<i style="left:${(s.r - RMIN) / (RMAX - RMIN) * 100}%"></i>`).join('');
-  rIn.value = S.r; $('iters').value = S.iters; $('depth').value = S.depth; $('lines').classList.toggle('on', S.lines);
+  rIn.value = S.r;
+  for (const f of ['lines', 'dot', 'orb']) $(f).classList.toggle('on', S[f]);
   readout();
 }
 function readout() {
   const at = stops.find(s => Math.abs(s.r - S.r) < 1e-6), x = Math.PI / angleOf(S.k, S.r);
-  $('rval').textContent = 'radius ' + S.r.toFixed(3);
-  $('aval').textContent = 'angle π/' + (at ? at.n : x.toFixed(2));
-  $('itval').textContent = S.iters; $('dval').textContent = S.depth;
+  rIn.dataset.tip = 'Radius ' + S.r.toFixed(3) + ', interior angle π/' + (at ? at.n : x.toFixed(2));
 }
 rIn.addEventListener('input', () => {
   let r = +rIn.value; const px = (rIn.clientWidth - 16) / (RMAX - RMIN);
   for (const s of stops) if (Math.abs(s.r - r) * px < 6) { r = s.r; break; }
-  stopPlay(); S.r = r; dirty = true; readout(); remember();
+  stopPlay(); sliding = true; S.r = r; dirty = true; readout(); remember();
 });
-rIn.addEventListener('change', () => { rIn.value = S.r; commit(); });
-$('iters').addEventListener('input', e => { S.iters = +e.target.value; readout(); remember(); });
-$('depth').addEventListener('input', e => { S.depth = +e.target.value; dirty = true; readout(); remember(); });
-['iters', 'depth'].forEach(id => $(id).addEventListener('change', commit));
-$('lines').onclick = () => { S.lines = !S.lines; $('lines').classList.toggle('on', S.lines); $('lines').blur(); commit(); };
+rIn.addEventListener('change', () => { sliding = false; rIn.value = S.r; commit(); });
+for (const f of ['lines', 'dot', 'orb']) $(f).onclick = () => { S[f] = !S[f]; $(f).classList.toggle('on', S[f]); $(f).blur(); commit(); };
 
 let playing = false, pdir = 1, holdUntil = 0, last = 0;
 const SPEED = 0.25;                                  // radius per second
@@ -209,14 +310,33 @@ function step(t) {
 }
 requestAnimationFrame(t => { last = t; step(t); });
 
-// ---- the starting point: press or drag on the view (the Manipulate's Locator) ----
-let dragging = false;
-const place = e => { const b = cv.getBoundingClientRect(); let p = toDisk(e.clientX - b.left, e.clientY - b.top); const m = Math.hypot(...p);
-  if (m > .9999) p = p.map(x => x * .9999 / m); S.pt = p; };
-cv.addEventListener('pointerdown', e => { dragging = true; cv.setPointerCapture(e.pointerId); stage.classList.add('cgs-dragging'); place(e); });
-cv.addEventListener('pointermove', e => { if (dragging) place(e); });
-cv.addEventListener('pointerup', () => { if (!dragging) return; dragging = false; stage.classList.remove('cgs-dragging'); commit(); });
-cv.addEventListener('pointercancel', () => { dragging = false; stage.classList.remove('cgs-dragging'); });
+// ---- the view: a click turns a region (and all its images) on or off; press and hold opens its colour;
+//      a drag moves the starting point (the Manipulate's Locator) ----
+let press = null;
+const diskAt = e => { const b = cv.getBoundingClientRect(); return toDisk(e.clientX - b.left, e.clientY - b.top); };
+const kleinAt = e => { const p = diskAt(e); if (Math.hypot(...p) >= 1 || !G) return null; const k = S.model === 'klein' ? p : poinc2klein(p); return inside(k) ? null : k; };
+const place = e => { let p = diskAt(e); const m = Math.hypot(...p); if (m > .9999) p = p.map(x => x * .9999 / m); S.pt = p; };
+const regionAt = k => S.regions.find(g => cellsOf(g).some(c => OB.inCell(c, k)));
+const GOLD = (Math.sqrt(5) - 1) / 2;
+function addRegion(k) { const g = { pt: k, c: { h: (.58 + S.regions.length * GOLD) % 1, s: .5, v: .97, a: 1 } }; S.regions.push(g); return g; }
+cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; press = { x: e.clientX, y: e.clientY, moved: false }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => { if (!press) return;
+  if (!press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) { press.moved = true; if (S.dot) stage.classList.add('cgs-dragging'); }
+  if (press.moved && S.dot) place(e); });
+cv.addEventListener('pointerup', e => { if (!press) return; const moved = press.moved; press = null; stage.classList.remove('cgs-dragging');
+  if (!moved) { const k = kleinAt(e); if (!k) return; const g = regionAt(k); if (g) S.regions.splice(S.regions.indexOf(g), 1); else addRegion(k); }
+  commit(); });
+cv.addEventListener('pointercancel', () => { press = null; stage.classList.remove('cgs-dragging'); });
+// press and hold on a region: the kit's pop-up (goes away as its menus do) holding the kit's colour picker
+let picking = null, picker = null;
+cgsUI.popOn(cv, e => { const k = kleinAt(e); if (!k) return null; picking = regionAt(k) || addRegion(k); return [{ label: 'Colour' }]; }, { hover: false,
+  onOpen() { press = null; stage.classList.remove('cgs-dragging');
+    const m = [...document.querySelectorAll('.cgs-pop')].pop(); if (!m) return;
+    m.textContent = ''; const el = document.createElement('div'); el.className = 'ob-pick'; m.appendChild(el);
+    picker = cgsUI.colorPicker({ el, color: picking.c });
+    const r = m.getBoundingClientRect();
+    m.style.left = Math.max(6, Math.min(r.left, innerWidth - r.width - 6)) + 'px'; m.style.top = Math.max(6, Math.min(r.top, innerHeight - r.height - 6)) + 'px'; },
+  onClose() { if (picker) picker.stop(); picker = picking = null; commit(); } });
 
 // ---- choices ----
 const poly = (k, R = 13) => { let d = ''; for (let i = 0; i < k; i++) { const a = 2 * Math.PI * i / k - Math.PI / 2; d += (i ? 'L' : 'M') + (20 + R * Math.cos(a)).toFixed(2) + ' ' + (21 + R * Math.sin(a)).toFixed(2); } return d + 'z'; };
@@ -228,14 +348,16 @@ const models = cgsUI.choices({ el: '#models', value: S.model, cols: 4, onPick: m
   { key: 'klein', name: 'Klein disk', icon: P + '<circle cx="20" cy="20" r="14"/><path d="M8.5 12L26.5 32.4"/></svg>' } ] });
 
 // ---- undo / redo / animate ----
+const gos = [...document.querySelectorAll('.ob-go')];
 function buttons() {
   $('undo').disabled = undo.length < 2; $('redo').disabled = !redo.length;
-  $('go').innerHTML = cgsUI.icons[playing ? 'stop' : 'go']; $('go').dataset.tip = playing ? 'Stop (Space)' : 'Animate the radius (Space)';
+  for (const b of gos) { b.innerHTML = cgsUI.icons[playing ? 'stop' : 'go']; b.dataset.tip = playing ? 'Stop (Space)' : 'Animate the radius (Space)'; b.classList.toggle('on', playing); }
 }
 $('undo').onclick = () => { if (undo.length < 2) return; stopPlay(); redo.push(undo.pop()); applyState(JSON.parse(undo.at(-1))); };
 $('redo').onclick = () => { if (!redo.length) return; const s = redo.pop(); undo.push(s); applyState(JSON.parse(s)); };
-$('go').onclick = () => { if (playing) stopPlay(); else { playing = true; holdUntil = 0; if (S.r >= RMAX) pdir = -1; if (S.r <= RMIN) pdir = 1; buttons(); } $('go').blur(); };
-addEventListener('keydown', e => { if (e.code === 'Space' && (e.target === document.body || e.target === rIn)) { e.preventDefault(); $('go').click(); } });
+const toggleGo = () => { if (playing) stopPlay(); else { playing = true; holdUntil = 0; if (S.r >= RMAX) pdir = -1; if (S.r <= RMIN) pdir = 1; buttons(); } };
+for (const b of gos) b.onclick = () => { toggleGo(); b.blur(); };
+addEventListener('keydown', e => { if (e.code === 'Space' && (e.target === document.body || e.target === rIn)) { e.preventDefault(); toggleGo(); } });
 
 // ---- save / load (state rides in the PNG) + saved tray ----
 const thumb = () => { const t = document.createElement('canvas'); t.width = t.height = 96; const s = Math.min(cv.width, cv.height);
@@ -253,12 +375,13 @@ $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = 
 cgsUI.cpanels({ root: '#cp', key: SLUG + '-panels', defaultOpen: ['polygon'] });
 cgsUI.fullscreen();
 cgsUI.copyState({ name: 'Hyperbolic Outer Billiards', slug: SLUG, collect: snap });
-window.outerBilliards = { collectState: snap, applyState, web: () => web.length };
+window.outerBilliards = { collectState: snap, applyState, web: () => web.length, gpu: () => !!gl, orbit: () => orbit, cells: () => S.regions.map(cellsOf), scr: p => toScr(disp(p)) };
 syncControls();
 try { const s = JSON.parse(localStorage.getItem(SLUG + '-state')); if (s) applyState(s); } catch {}
 buttons(); commit();
 </script>
 <script src="https://chaimgoodmanstrauss.com/gallery-button.js" data-in=".cgs-paneltitle" data-in-max="700" defer></script>
+<script src="https://chaimgoodmanstrauss.com/cgs-visit.js" data-app="outer-billiards" defer></script>
 <script src="https://chaimgoodmanstrauss.com/under-construction.js" defer></script>
 </body>
 </html>
