@@ -77,17 +77,15 @@ the user asked for: an animated slider for the radius of the regular polygon tha
   r_n = arccosh(cot(π/k) / tan(π/2n)), for every n with π/n < (k−2)π/k. Stops show as ticks under the slider, a drag
   within 6 px of one snaps to it. No text on the panel: the slider's hover tip gives the radius and "interior angle
   π/n" (π/x.xx off a stop). A saved radius within 2e-5 of a stop is that stop exactly (saved states keep 5 decimals).
-- **Animation** (stop/go beside the radius slider and in the File panel, Space): the radius sweeps up and down at 0.25 per second and holds 0.9 s
+- **Animation** (stop/go beside the radius slider and in the File panel, Space): the radius sweeps up and down at the speed set by the speed slider under the radius slider (log scale, 0.001 to 0.5 per second, default 0.25; saved with the state) and holds 0.9 s
   at each stop.
-- Leopard layout from Dummy Display: title over the view, panels Polygon (sides 3–10 as icons, radius slider), Orbit
-  and web (icon toggle: starting point), Model (Poincaré / Klein), File (save PNG with state, load, undo, redo,
+- Leopard layout from Dummy Display: title over the view, panels Polygon (sides 3–10 as beads, with the current polygon drawn to their left; radius slider; speed slider), Model (Poincaré / Klein), File (save PNG with state, load, undo, redo, erase the colours,
   stop/go, full screen, saved tray), About (floating). Cmd-Opt-C copies state; state is remembered.
 - Default: the right-angled pentagon (k = 5 at its π/2 stop), point (0, −0.8).
 - **The orbit** runs until it comes back to its start or is exhausted (20,000 points, a singular line, numerical
-  infinity); the notebook's Iterations control is gone. Its dots are small (1.9 px) and finer where they crowd:
-  1.9/√n px for n dots in the same 8 px square, at least 0.45. The orbit is always shown: of the point under the mouse
-  (when it is in the disk, off the table, and no button is down), else of the starting point. The starting point can be
-  hidden. Dots lighten step by step, from black at the start to light grey (48 shades; lightest drawn first), so a
+  infinity); the notebook's Iterations control is gone. Its dots are 3.4 px and finer where they crowd:
+  3.4/√n px for n dots in the same 8 px square, at least 0.8. The orbit is always shown, of the point the mouse was last
+  over in the disk and off the table (a finger drag moves it too); there is no starting-point marker. Dots lighten step by step, from black at the start to light grey (48 shades; lightest drawn first), so a
   closed orbit's way back to its first region can be read off. There are no lines along the orbit.
 - **The web is drawn on the GPU** (WebGL2 fragment shader in `index.html`): each pixel follows its own orbit for
   depth + 1 steps on the hyperboloid, carrying its two screen derivatives, and keeps the least screen distance to the
