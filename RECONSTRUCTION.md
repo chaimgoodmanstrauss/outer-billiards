@@ -70,7 +70,9 @@ the user asked for: an animated slider for the radius of the regular polygon tha
 
 ## New
 
-- **Radius slider** (0.05–3), with **stops** where the interior angle α = π/n:
+- **Radius slider** from 0.05 to a cap that depends on the number of sides (3: 0.67, 4: 1, 5: 1.23, 6: 1.42,
+  7: 1.58, 8: 1.72, 9: 1.84, 10: 1.95). Each cap is about 0.1 past where the web empties out: there the count of web
+  segments (depth 60) drops to only the cone lines and every orbit soon runs off to infinity. It has **stops** where the interior angle α = π/n:
   α(r) = 2 arctan(1 / (cosh r · tan(π/k))) (from cosh r = cot(π/k) cot(α/2)), so the stop for n is
   r_n = arccosh(cot(π/k) / tan(π/2n)), for every n with π/n < (k−2)π/k. Stops show as ticks under the slider, a drag
   within 6 px of one snaps to it. No text on the panel: the slider's hover tip gives the radius and "interior angle
@@ -78,12 +80,15 @@ the user asked for: an animated slider for the radius of the regular polygon tha
 - **Animation** (stop/go beside the radius slider and in the File panel, Space): the radius sweeps up and down at 0.25 per second and holds 0.9 s
   at each stop.
 - Leopard layout from Dummy Display: title over the view, panels Polygon (sides 3–10 as icons, radius slider), Orbit
-  and web (icon toggles: starting point, orbit, lines along it), Model (Poincaré / Klein), File (save PNG with state, load, undo, redo,
+  and web (icon toggle: starting point), Model (Poincaré / Klein), File (save PNG with state, load, undo, redo,
   stop/go, full screen, saved tray), About (floating). Cmd-Opt-C copies state; state is remembered.
 - Default: the right-angled pentagon (k = 5 at its π/2 stop), point (0, −0.8).
 - **The orbit** runs until it comes back to its start or is exhausted (20,000 points, a singular line, numerical
   infinity); the notebook's Iterations control is gone. Its dots are small (1.9 px) and finer where they crowd:
-  1.9/√n px for n dots in the same 8 px square, at least 0.45. The starting point and the orbit can each be hidden.
+  1.9/√n px for n dots in the same 8 px square, at least 0.45. The orbit is always shown: of the point under the mouse
+  (when it is in the disk, off the table, and no button is down), else of the starting point. The starting point can be
+  hidden. Dots lighten step by step, from black at the start to light grey (48 shades; lightest drawn first), so a
+  closed orbit's way back to its first region can be read off. There are no lines along the orbit.
 - **The web is drawn on the GPU** (WebGL2 fragment shader in `index.html`): each pixel follows its own orbit for
   depth + 1 steps on the hyperboloid, carrying its two screen derivatives, and keeps the least screen distance to the
   two lines bounding the wedge it is in at each step; that distance is the distance to the web, drawn as a 0.7 px
