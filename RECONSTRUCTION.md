@@ -79,13 +79,13 @@ the user asked for: an animated slider for the radius of the regular polygon tha
   π/n" (π/x.xx off a stop). A saved radius within 2e-5 of a stop is that stop exactly (saved states keep 5 decimals).
 - **Animation** (stop/go beside the radius slider and in the File panel, Space): the radius sweeps up and down at the speed set by the speed slider under the radius slider (log scale, 0.001 to 0.5 per second, default 0.25; saved with the state) and holds 0.9 s
   at each stop.
-- Leopard layout from Dummy Display: title over the view, panels Polygon (sides 3–10 as beads, with the current polygon drawn to their left; radius slider; speed slider), Model (Poincaré / Klein), File (save PNG with state, load, undo, redo, erase the colours,
+- Leopard layout from Dummy Display: title over the view, panels Polygon (sides 3–10 as beads, with the current polygon drawn to their left; radius slider with a radius glyph, start and stop keys (brackets) above it and stop ticks under it; go button beside the speed slider), Model (Poincaré / Klein), File (save PNG with state, load, undo, redo, erase the colours, stop/go, record,
   stop/go, full screen, saved tray), About (floating). Cmd-Opt-C copies state; state is remembered.
 - Default: the right-angled pentagon (k = 5 at its π/2 stop), point (0, −0.8).
 - **The orbit** runs until it comes back to its start or is exhausted (20,000 points, a singular line, numerical
   infinity); the notebook's Iterations control is gone. Its dots are 3.4 px and finer where they crowd:
   3.4/√n px for n dots in the same 8 px square, at least 0.8. The orbit is always shown, of the point the mouse was last
-  over in the disk and off the table (a finger drag moves it too); there is no starting-point marker. Dots lighten step by step, from black at the start to light grey (48 shades; lightest drawn first), so a
+  over in the disk and off the table (a finger drag moves it too); there is no starting-point marker. With a mouse, the orbit shows only while the mouse is over the disk. Dots lighten step by step, from black at the start to light grey (48 shades; lightest drawn first), so a
   closed orbit's way back to its first region can be read off. There are no lines along the orbit.
 - **The web is drawn on the GPU** (WebGL2 fragment shader in `index.html`): each pixel follows its own orbit for
   depth + 1 steps on the hyperboloid, carrying its two screen derivatives, and keeps the least screen distance to the
@@ -114,3 +114,17 @@ the user asked for: an animated slider for the radius of the regular polygon tha
 - Stops: π/n as asked. The tiling angles 2π/n are a subset of these (2π/2m = π/m); should they be marked differently?
 - The Manipulate used the n.7.n.7 Archimedean polygon. Should that be offered as a preset alongside the regular
   polygon of any radius?
+
+## Later additions (2026-12-13)
+
+- **Cone lines** (red and blue) show only while Option (Alt) is held.
+- **Start and stop keys** (S.from, S.to; saved, clamped to the polygon's range when used): the animation goes back and
+  forth between them. Dragged along the slider, they snap to stops within 6 px.
+- **Record** (File panel): asks for a file name, then draws the animation from the start key to the stop key once,
+  frame by frame off screen at 30 fps (speed from the speed slider, 0.9 s hold at each stop, no orbit or cone lines),
+  encodes it with WebCodecs (H.264) and writes an MP4 (`lib/mp4-muxer.js`, MIT, v5.2.1). It doesn't need watching and
+  keeps going in a background tab (it yields with MessageChannel, which hidden tabs don't throttle). Pressing record
+  again ends early and saves what is done. The frame is the unzoomed disk's square at mid-view, up to 1080 px, so a
+  zoomed view records zoomed. The whole video is held in memory until it is saved.
+- **Zoom**: wheel or trackpad pinch about the pointer, two-finger pinch (and pan) on touch; 1× to 2000×, the disk kept
+  covering the middle of the view; not saved.
