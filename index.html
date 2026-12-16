@@ -4,9 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Hyperbolic Outer Billiards</title>
-<link rel="stylesheet" href="https://chaimgoodmanstrauss.com/cgs-ui.css?v=2026121322">
-<script src="https://chaimgoodmanstrauss.com/cgs-ui.js?v=2026121322"></script>
-<script src="billiards.js?v=2"></script>
+<!-- og:begin (link previews; written by claude-code-sessions/og-tags.py, edit there) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Chaim Goodman-Strauss">
+<meta property="og:title" content="Hyperbolic Outer Billiards">
+<meta property="og:description" content="Outer billiards around a regular polygon in the hyperbolic plane; slide or animate its radius, pausing where the angles are π/n: a web port of the 2013 Mathematica demo.">
+<meta property="og:url" content="https://chaimgoodmanstrauss.com/outer-billiards/">
+<meta property="og:image" content="https://chaimgoodmanstrauss.com/icons/outer-billiards.jpg?v=4062be70">
+<meta property="og:image:alt" content="Hyperbolic Outer Billiards">
+<meta name="twitter:card" content="summary">
+<meta name="description" content="Outer billiards around a regular polygon in the hyperbolic plane; slide or animate its radius, pausing where the angles are π/n: a web port of the 2013 Mathematica demo.">
+<!-- og:end -->
+<link rel="stylesheet" href="https://chaimgoodmanstrauss.com/cgs-ui.css?v=2026121602">
+<script src="https://chaimgoodmanstrauss.com/cgs-ui.js?v=2026121602"></script>
+<script src="billiards.js?v=202612141715"></script>
 <script src="lib/mp4-muxer.js?v=5.2.1"></script>
 <style>
   /* app-only: the view (the notebook's gray background) and the sliders. Every other control comes from cgs-ui.css. */
@@ -26,13 +37,16 @@
   #keys { position: relative; height: 16px; margin: 0 8px -2px; }
   #keys .ob-key { position: absolute; top: 0; width: 18px; height: 16px; margin-left: -9px; color: var(--cgs-accent); cursor: ew-resize; touch-action: none; }
   #keys .ob-key svg { display: block; width: 100%; height: 100%; }
+  /* the title fades while the animation plays, if it lies over the disk (user 2026-12-16) */
+  .cgs-apptitle { transition: opacity .6s; }
+  .cgs-apptitle.ob-faded { opacity: 0; }
   .ob-pick { width: 230px; margin: 0; padding: 6px; box-sizing: border-box; }
 </style>
 </head>
 <body class="cgs-app cgs-phonecanvas">
 
 <div class="cgs-stage" id="stage">
-  <canvas id="view" aria-label="Billiards table: the orbit of the point under the mouse is shown; click a region to colour it and all its images, press and hold for its colour"></canvas>
+  <canvas id="view" aria-label="Billiards table: the orbit of the point under the mouse is shown; click a region to color it and all its images, press and hold for its color"></canvas>
   <div class="cgs-apptitle cgs-nolinks"><h1 class="cgs-big">Hyperbolic Outer Billiards</h1></div>
 </div>
 
@@ -40,21 +54,15 @@
   <div class="cgs-paneltitle"><h2 class="cgs-pbig">Outer</h2><h3>billiards in<br>the hyperbolic plane</h3></div>
   <div class="cgs-cpanels" id="cp">
     <section class="cgs-plate cgs-cpanel" data-key="file" data-name="file">
-      <button type="button" class="cgs-ptog" data-tip="File" aria-label="File"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg></button>
+      <button type="button" class="cgs-ptog" data-cgs-icon="save" data-tip="File" aria-label="File"></button>
       <div class="cgs-pbody">
         <div class="cgs-icons cgs-big">
-          <button class="cgs-ib" data-cgs-icon="save" id="save" data-tip="Save picture (PNG, reopens as this setup)" aria-label="Save picture"></button>
-          <button class="cgs-ib" data-cgs-icon="load" id="load" data-tip="Load a saved picture" aria-label="Load a saved picture"></button>
-          <button class="cgs-ib" data-cgs-icon="undo" id="undo" data-tip="Undo" aria-label="Undo"></button>
-          <button class="cgs-ib" data-cgs-icon="redo" id="redo" data-tip="Redo" aria-label="Redo"></button>
-          <button class="cgs-ib" id="erase" data-tip="Erase the colours" aria-label="Erase the colours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 20H20"/><path d="M4.6 13.4l9.2-9.2a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L11.5 18.5 8.5 20H7l-2.4-2.4a2 2 0 0 1 0-2.8z"/><path d="M9.2 8.8l6 6"/></svg></button>
-          <button class="cgs-ib ob-go" data-tip="Animate the radius (Space)" aria-label="Animate the radius"></button>
+          <button class="cgs-ib" data-cgs-icon="save" id="save" data-tip="Save picture (PNG)" aria-label="Save picture"></button>
           <button class="cgs-ib" id="rec" data-tip="Record the animation as a video, from the start key to the stop key (made off screen)" aria-label="Record the animation"></button>
           <button class="cgs-ib cgs-fs" data-cgs-icon="fullscreen" data-tip="Full screen (F)" aria-label="Full screen"></button>
           <button class="cgs-ib cgs-fsx" data-cgs-icon="exitFullscreen" data-tip="Exit full screen" aria-label="Exit full screen"></button>
         </div>
         <div class="cgs-saved" id="saved"></div>
-        <input type="file" id="file" accept="image/png" hidden>
       </div>
     </section>
 
@@ -65,19 +73,20 @@
         <div class="cgs-irow ob-radius"><span class="cgs-iglyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 12h9"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg></span>
           <div class="ob-slider">
             <div id="keys"></div>
-            <input type="range" id="radius" min="0.05" max="1.23" step="0.0005" aria-label="Radius of the polygon" data-tip="Radius of the polygon">
+            <input type="range" id="radius" min="0.01" max="1.23" step="0.0005" aria-label="Radius of the polygon" data-tip="Radius of the polygon">
             <div id="ticks"></div>
           </div>
         </div>
         <div class="ob-row">
           <button class="cgs-ib ob-go" data-tip="Animate the radius (Space)" aria-label="Animate the radius"></button>
+          <button class="cgs-ib ob-rev" data-tip="Reverse the animation" aria-label="Reverse the animation"></button>
           <div id="speed"></div>
         </div>
       </div>
     </section>
 
     <section class="cgs-plate cgs-cpanel" data-key="model" data-name="model">
-      <button type="button" class="cgs-ptog" data-tip="Model" aria-label="Model"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M4.2 7.5A9 9 0 0 1 15 21"/></svg></button>
+      <button type="button" class="cgs-ptog" data-tip="Model" aria-label="Model"></button>
       <div class="cgs-pbody"><div id="models"></div></div>
     </section>
 
@@ -95,7 +104,7 @@
 const SLUG = 'outer-billiards';
 const cv = document.getElementById('view'), ctx = cv.getContext('2d'), stage = document.getElementById('stage');
 const $ = id => document.getElementById(id);
-const RMIN = 0.05, MAXSEG = 40000;
+const RMIN = 0.01, MAXSEG = 40000;
 // the radius slider ends a little past where the web empties out: beyond it every orbit soon runs off to infinity and the
 // web is only the cone lines (found by counting the web's segments against the radius, by sides)
 const RMAXK = { 3: .67, 4: 1, 5: 1.23, 6: 1.42, 7: 1.58, 8: 1.72, 9: 1.84, 10: 1.95 }, RMAX = () => RMAXK[S.k];
@@ -167,7 +176,7 @@ function gpuWeb(w, h, q, H) {
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
-// ---- state (the Manipulate's controls, plus the radius and the coloured regions) ----
+// ---- state (the Manipulate's controls, plus the radius and the colored regions) ----
 const DEFAULT = { k: 5, r: Math.acosh(1 / Math.tan(Math.PI / 5)),   // the right-angled pentagon (stop π/2)
   model: 'poincare', speed: .25, from: 0.05, to: 3, pt: [0, -0.8], regions: [] };
 const S = JSON.parse(JSON.stringify(DEFAULT));
@@ -193,7 +202,7 @@ function applyState(o) {
   sides.set(S.k); models.set(S.model); syncControls(); dirty = true; buttons(); remember();
 }
 
-// ---- the maths is in billiards.js ----
+// ---- the math is in billiards.js ----
 const { poinc2klein, klein2poinc, angleOf } = OB;
 const stopsFor = k => OB.stopsFor(k, RMIN, RMAXK[k]);
 let G = null, gen = 0;                               // gen: counts the tables built, for the caches
@@ -203,7 +212,7 @@ const buildWeb = () => OB.web(G, depth(), MAXSEG);
 
 // ---- drawing ----
 let dirty = true, web = [], orbit = [], orbitKey = '';
-let cx0 = 0, cy0 = 0, D = 1;                        // disk centre and radius in css px
+let cx0 = 0, cy0 = 0, D = 1;                        // disk center and radius in css px
 let D0 = 1, mx0 = 0, my0 = 0;                       // the unzoomed disk's radius, and the middle of the view
 // zoom: wheel / trackpad pinch about the pointer, two-finger pinch on touch; 1 = the whole disk (not saved)
 const view = { z: 1, x: 0, y: 0 };
@@ -237,7 +246,7 @@ function cellPath(c) {
     if (A[2]) ctx.arc(cx0, cy0, D, -Math.atan2(A[1], A[0]), -Math.atan2(B[1], B[0]), true); else geo(A, B, false); });
   ctx.closePath();
 }
-// the coloured regions: each is a point (Klein) and a colour; its cells (it and all its images) are worked out per table
+// the colored regions: each is a point (Klein) and a color; its cells (it and all its images) are worked out per table
 const hsv2rgb = (h, s, v) => { const f = n => { const k = (n + h * 6) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return [f(5), f(3), f(1)]; };
 const css = c => `rgba(${hsv2rgb(c.h, c.s, c.v).map(x => Math.round(x * 255))},${c.a ?? 1})`;
 const cellCache = new WeakMap();
@@ -259,7 +268,7 @@ function draw(film = false) {
   if (ok !== orbitKey) { orbitKey = ok; orbit = OB.orbit(G, kp, OCAP); }
   // disk
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx0, cy0, D, 0, 7); ctx.fill();
-  // coloured regions, under the web
+  // colored regions, under the web
   for (const g of S.regions) { const cells = cellsOf(g); if (!cells.length) continue; ctx.fillStyle = css(g.c); ctx.beginPath(); cells.forEach(cellPath); ctx.fill(); }
   // web: from the GPU (at screen-pixel size while the radius moves), or the CPU's segments
   if (gl) { const q = moving() ? Math.min(dpr, 1) : dpr; gpuWeb(Math.round(W * q), Math.round(H * q), q, H); ctx.drawImage(glc, 0, 0, W, H); }
@@ -304,7 +313,7 @@ rIn.addEventListener('input', () => {
   stopPlay(); sliding = true; S.r = r; dirty = true; readout(); remember();
 });
 rIn.addEventListener('change', () => { sliding = false; rIn.value = S.r; commit(); });
-// start and stop keys: the animation goes back and forth between them; a recording runs from one to the other once.
+// start and stop keys: the animation runs from one to the other and stops (go again runs back); a recording runs from one to the other once.
 // Stored as set (S.from, S.to); used clamped to this polygon's range. A drag snaps to stops, as the slider does.
 const keyLo = () => Math.max(RMIN, Math.min(S.from, RMAX())), keyHi = () => Math.max(keyLo(), Math.min(S.to, RMAX()));
 const BR = d => `<svg viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -337,14 +346,23 @@ function step(t) {
     const r0 = S.r; let r1 = r0 + pdir * S.speed * dt;
     const hit = stops.filter(s => pdir > 0 ? s.r > r0 + 1e-9 && s.r <= r1 : s.r < r0 - 1e-9 && s.r >= r1).sort((a, b) => pdir * (a.r - b.r))[0];
     if (hit) { r1 = hit.r; holdUntil = t + 900; }
-    if (r1 >= keyHi()) { r1 = keyHi(); pdir = -1; } if (r1 <= keyLo()) { r1 = keyLo(); pdir = 1; }
-    S.r = r1; rIn.value = r1; dirty = true; readout();
+    let end = false;                                  // stops at the end key, no bounce (user 2026-12-16); go then runs back
+    if (r1 >= keyHi()) { r1 = keyHi(); pdir = -1; end = true; } if (r1 <= keyLo()) { r1 = keyLo(); pdir = 1; end = true; }
+    S.r = r1; rIn.value = r1; dirty = true; readout(); if (end) { stopPlay(); revTip(); }
   }
-  if (!rec) draw(); requestAnimationFrame(step);
+  if (!rec) draw(); fadeTitle(); requestAnimationFrame(step);
+}
+// the title fades out while playing if any of it lies over the disk (as drawn, zoomed or not)
+const titleEl = document.querySelector('.cgs-apptitle h1');
+function fadeTitle() {
+  let over = false;
+  if (playing) { const t = titleEl.getBoundingClientRect(), c = cv.getBoundingClientRect(), x = cx0 + c.left, y = cy0 + c.top;
+    const nx = Math.max(t.left, Math.min(x, t.right)), ny = Math.max(t.top, Math.min(y, t.bottom)); over = Math.hypot(nx - x, ny - y) < D; }
+  titleEl.parentElement.classList.toggle('ob-faded', over);
 }
 requestAnimationFrame(t => { last = t; step(t); });
 
-// ---- the view: a click turns a region (and all its images) on or off; press and hold opens its colour;
+// ---- the view: a click turns a region (and all its images) on or off; press and hold opens its color;
 //      a drag moves the starting point (the Manipulate's Locator) ----
 let press = null, optDown = false;
 addEventListener('keydown', e => { if (e.key === 'Alt') optDown = true; });
@@ -379,9 +397,9 @@ cv.addEventListener('pointermove', e => { if (!touches.has(e.pointerId)) return;
 const untouch = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
 cv.addEventListener('pointerup', untouch, true); cv.addEventListener('pointercancel', untouch, true);
 cv.addEventListener('pointercancel', () => { press = null; stage.classList.remove('cgs-dragging'); });
-// press and hold on a region: the kit's pop-up (goes away as its menus do) holding the kit's colour picker
+// press and hold on a region: the kit's pop-up (goes away as its menus do) holding the kit's color picker
 let picking = null, picker = null;
-cgsUI.popOn(cv, e => { const k = kleinAt(e); if (!k) return null; picking = regionAt(k) || addRegion(k); return [{ label: 'Colour' }]; }, { hover: false,
+cgsUI.popOn(cv, e => { const k = kleinAt(e); if (!k) return null; picking = regionAt(k) || addRegion(k); return [{ label: 'Color' }]; }, { hover: false,
   onOpen() { press = null; stage.classList.remove('cgs-dragging');
     const m = [...document.querySelectorAll('.cgs-pop')].pop(); if (!m) return;
     m.textContent = ''; const el = document.createElement('div'); el.className = 'ob-pick'; m.appendChild(el);
@@ -395,21 +413,24 @@ const poly = (k, R = 13) => { let d = ''; for (let i = 0; i < k; i++) { const a 
 const P = '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">';
 const sides = cgsUI.beads({ el: '#sides', values: [3, 4, 5, 6, 7, 8, 9, 10], value: S.k, tip: 'Number of sides',
   onPick: k => { stopPlay(); S.k = k; S.r = Math.min(S.r, RMAX()); dirty = true; syncControls(); commit(); } });
+const PDISK = P + '<circle cx="20" cy="20" r="14"/><path d="M6.7 15.6A24.2 24.2 0 0 1 22.8 33.7"/></svg>';
+document.querySelector('[data-key=model] .cgs-ptog').innerHTML = PDISK;   // the model key shows the Poincaré glyph (user 2026-12-16)
 const models = cgsUI.choices({ el: '#models', value: S.model, cols: 4, onPick: m => { S.model = m; commit(); }, items: [
-  { key: 'poincare', name: 'Poincaré disk', icon: P + '<circle cx="20" cy="20" r="14"/><path d="M8.5 12A14 14 0 0 1 26.5 32.4" /></svg>' },
-  { key: 'klein', name: 'Klein disk', icon: P + '<circle cx="20" cy="20" r="14"/><path d="M8.5 12L26.5 32.4"/></svg>' } ] });
+  { key: 'poincare', name: 'Poincaré disk', icon: PDISK },
+  { key: 'klein', name: 'Klein disk', icon: P + '<circle cx="20" cy="20" r="14"/><path d="M6.7 15.6L22.8 33.7"/></svg>' } ] });
 
-// ---- undo / redo / animate ----
+// ---- animate ----
 const gos = [...document.querySelectorAll('.ob-go')];
 function buttons() {
-  $('erase').disabled = !S.regions.length; $('undo').disabled = undo.length < 2; $('redo').disabled = !redo.length;
   for (const b of gos) { b.innerHTML = cgsUI.icons[playing ? 'stop' : 'go']; b.dataset.tip = playing ? 'Stop (Space)' : 'Animate the radius (Space)'; b.classList.toggle('on', playing); }
 }
-$('erase').onclick = () => { $('erase').blur(); if (!S.regions.length) return; cgsUI.closePopMenu(); S.regions = []; commit(); };
-$('undo').onclick = () => { if (undo.length < 2) return; stopPlay(); redo.push(undo.pop()); applyState(JSON.parse(undo.at(-1))); };
-$('redo').onclick = () => { if (!redo.length) return; const s = redo.pop(); undo.push(s); applyState(JSON.parse(s)); };
 const toggleGo = () => { if (playing) stopPlay(); else { playing = true; holdUntil = 0; if (S.r > keyHi() || S.r < keyLo()) S.r = keyLo(); if (S.r >= keyHi()) pdir = -1; if (S.r <= keyLo()) pdir = 1; buttons(); } };
 for (const b of gos) b.onclick = () => { toggleGo(); b.blur(); };
+// reverse: turns the animation round where it is (or sets which way it starts)
+const revIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4"/><path d="M20 16H5M9 12l-4 4 4 4"/></svg>';
+const revs = [...document.querySelectorAll('.ob-rev')];
+const revTip = () => { for (const b of revs) b.dataset.tip = `Reverse the animation (now ${pdir > 0 ? 'growing' : 'shrinking'})`; };
+for (const b of revs) { b.innerHTML = revIcon; b.onclick = () => { pdir = -pdir; holdUntil = 0; revTip(); b.blur(); }; b.addEventListener('pointerenter', revTip); }
 addEventListener('keydown', e => { if (e.code === 'Space' && (e.target === document.body || e.target === rIn)) { e.preventDefault(); toggleGo(); } });
 
 // ---- recording: the animation from the start key to the stop key, once, at the set speed and holding 0.9 s at each stop
@@ -469,10 +490,6 @@ const pngBlob = () => new Promise(res => cv.toBlob(async b => res(new Blob([cgsU
 const tray = cgsUI.savedTray({ el: '#saved', key: SLUG + '-saved', apply: s => { stopPlay(); applyState(s); commit(); }, noun: 'setup' });
 $('save').onclick = async () => { $('save').blur(); tray.add({ ...snap(), saved: new Date().toISOString() }, thumb());
   if (await cgsUI.saveFile({ slug: SLUG, name: 'outer-billiards.png', types: [{ description: 'PNG image', accept: { 'image/png': ['.png'] } }], blob: pngBlob })) cgsUI.toast('Saved'); };
-$('load').onclick = () => { $('load').blur(); $('file').click(); };
-$('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  const s = cgsUI.stateFromPng(await f.arrayBuffer(), SLUG + '-state');
-  if (!s) return cgsUI.toast('No Outer Billiards setup in that picture'); stopPlay(); applyState(s); commit(); cgsUI.toast('Loaded ' + f.name); };
 
 // ---- standards: collapsible panels, full screen, copy state, remembered state ----
 cgsUI.cpanels({ root: '#cp', key: SLUG + '-panels', defaultOpen: ['polygon'] });
@@ -485,6 +502,5 @@ buttons(); recButton(); commit();
 </script>
 <script src="https://chaimgoodmanstrauss.com/gallery-button.js" data-in=".cgs-paneltitle" data-in-max="700" defer></script>
 <script src="https://chaimgoodmanstrauss.com/cgs-visit.js" data-app="outer-billiards" defer></script>
-<script src="https://chaimgoodmanstrauss.com/under-construction.js" defer></script>
 </body>
 </html>

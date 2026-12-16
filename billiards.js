@@ -1,4 +1,4 @@
-// Hyperbolic outer billiards on a regular polygon: the maths of outerBilliardsSetup.nb (Mathematica, 2013).
+// Hyperbolic outer billiards on a regular polygon: the math of outerBilliardsSetup.nb (Mathematica, 2013).
 // Everything is in the Klein model, where geodesics are straight, as in the notebook. Points are [x, y].
 (function () {
 const poinc2klein = ([x, y]) => { const d = 1 + x * x + y * y; return [2 * x / d, 2 * y / d]; };
