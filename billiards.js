@@ -102,6 +102,23 @@ function cell(G, p, steps) {
 }
 function inCell(poly, p) { if (!poly.length || p[0] * p[0] + p[1] * p[1] >= 1) return false;
   for (let i = 0; i < poly.length; i++) if (!poly[i][2] && cross(p, poly[i], poly[(i + 1) % poly.length]) < 0) return false; return true; }
+// a region's middle: the area centroid (Klein) of a cell, its arcs at infinity sampled; inside it, as the cell is convex
+function centroid(c) { const P = [];
+  c.forEach((A, i) => { P.push(A); if (!A[2]) return; const B = c[(i + 1) % c.length], a0 = Math.atan2(A[1], A[0]);
+    let d = Math.atan2(B[1], B[0]) - a0; while (d <= 0) d += 2 * Math.PI;
+    for (let j = 1; j < 16; j++) P.push([Math.cos(a0 + d * j / 16), Math.sin(a0 + d * j / 16)]); });
+  let a = 0, x = 0, y = 0;
+  P.forEach((A, i) => { const B = P[(i + 1) % P.length], w = A[0] * B[1] - B[0] * A[1]; a += w; x += (A[0] + B[0]) * w; y += (A[1] + B[1]) * w; });
+  return Math.abs(a) < 1e-14 ? null : [x / (3 * a), y / (3 * a)]; }
+// a colored region's point, carried along as the table changes (user 2026-12-18): moved a quarter of the way to the middle
+// of its region in the new table each step, so the walls of the web, moving a little at a time, don't sweep over it, and
+// where a new wall splits its region it glides (rather than jumps) to the middle of its piece. Left where it is if it has
+// no region (on the table, on a wall, at infinity). The region is convex: on the way to its middle the point stays in it.
+function track(G, p, steps, rate = .25) {
+  if (p[0] * p[0] + p[1] * p[1] >= 1 || inside(G, p)) return p;
+  const c = cell(G, p, steps); if (!c.length || !inCell(c, p)) return p;
+  const m = centroid(c); if (!m || m[0] * m[0] + m[1] * m[1] >= 1 - 1e-9 || inside(G, m) || !inCell(c, m)) return p;
+  return [p[0] + rate * (m[0] - p[0]), p[1] + rate * (m[1] - p[1])]; }
 // a region and all its images: the cells around p's forward orbit and, unless that closes up, its backward orbit
 // (up to cap points each way, and for at most ms milliseconds)
 function images(G, p, steps, cap, ms = 1e9) {
@@ -138,6 +155,6 @@ function web(G, depth, maxSeg) {
   return out;
 }
 
-const OB = { poinc2klein, klein2poinc, halfTurn, angleOf, stopsFor, table, which, inside, orbit, web, cell, inCell, images };
+const OB = { poinc2klein, klein2poinc, halfTurn, angleOf, stopsFor, table, which, inside, orbit, web, cell, inCell, images, centroid, track };
 if (typeof module !== 'undefined') module.exports = OB; else window.OB = OB;
 })();
