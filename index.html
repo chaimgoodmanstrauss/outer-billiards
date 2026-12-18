@@ -40,6 +40,9 @@
   /* the title fades while the animation plays, if it lies over the disk (user 2026-12-16) */
   .cgs-apptitle { transition: opacity .6s; }
   .cgs-apptitle.ob-faded { opacity: 0; }
+  /* the color picker, smaller (user 2026-12-18), with the clear-all button beside it */
+  .ob-color { display: flex; align-items: flex-end; gap: 14px; margin-top: 6px; }
+  .ob-color #cpick { width: 180px; flex: none; }
   .ob-pick { width: 230px; margin: 0; padding: 6px; box-sizing: border-box; }
 </style>
 </head>
@@ -75,22 +78,13 @@
     <!-- the view panel: model and color subpanels (user 2026-12-18) -->
     <section class="cgs-plate cgs-cpanel" data-key="view" data-name="view">
       <button type="button" class="cgs-ptog" data-tip="View" aria-label="View"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
-      <div class="cgs-pbody"><div class="cgs-cpanels" id="cpv">
-        <section class="cgs-plate cgs-cpanel" data-key="model" data-name="model">
-          <button type="button" class="cgs-ptog" data-tip="Model" aria-label="Model"></button>
-          <div class="cgs-pbody"><div id="models"></div></div>
-        </section>
-        <section class="cgs-plate cgs-cpanel" data-key="color" data-name="color">
-          <button type="button" class="cgs-ptog" data-tip="Color" aria-label="Color"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2-1 1.5-2.2-.6-1.4.2-2.8 1.8-2.8H17a3.5 3.5 0 0 0 3.5-3.5C20.5 7.3 16.7 3.5 12 3.5z"/><circle cx="7.8" cy="11" r="1.2" fill="currentColor"/><circle cx="10.5" cy="7.5" r="1.2" fill="currentColor"/><circle cx="15" cy="7.8" r="1.2" fill="currentColor"/></svg></button>
-          <div class="cgs-pbody">
-            <div class="cgs-icons" id="clicks">
-              <button class="cgs-ib" id="tfill" aria-label="A click colors the region"><svg viewBox="0 0 24 24" fill="currentColor" fill-opacity=".45" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l7-3.5 9 4-3 11.5-10 1z"/></svg></button>
-              <button class="cgs-ib" id="torbit" aria-label="A click shows the orbit"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="15" r="2.4" fill="currentColor"/><circle cx="9.5" cy="8" r="2.2" fill="currentColor" fill-opacity=".8"/><circle cx="15" cy="6" r="2" fill="currentColor" fill-opacity=".6"/><circle cx="19" cy="11" r="1.8" fill="currentColor" fill-opacity=".42"/><circle cx="16" cy="17.5" r="1.6" fill="currentColor" fill-opacity=".28"/></svg></button>
-            </div>
-            <div id="cpick"></div>
-          </div>
-        </section>
-      </div></div>
+      <div class="cgs-pbody">
+        <!-- model, then color (user 2026-12-18: always shown, no keys) -->
+        <div id="models"></div>
+        <div class="ob-color"><div id="cpick"></div>
+          <button class="cgs-ib" id="clearall" data-tip="Clear all colors and orbits" aria-label="Clear all colors and orbits"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 10.5v6M14 10.5v6"/></svg></button>
+        </div>
+      </div>
     </section>
 
     <section class="cgs-plate cgs-cpanel" data-key="file" data-name="file">
@@ -193,16 +187,16 @@ function gpuWeb(w, h, q, H) {
 }
 
 // ---- state (the Manipulate's controls, plus the radius and the colored regions) ----
-const DEFAULT = { k: 5, r: Math.acosh(1 / Math.tan(Math.PI / 5)),   // the right-angled pentagon (stop π/2)
+const DEFAULT = { k: 5, r: .5,                        // earlier than the right-angled pentagon's stop, so play runs through it (user 2026-12-18)
   model: 'poincare', speed: .25, from: 0.05, to: 3, pt: [0, -0.8], regions: [],
-  // a click colors its region (fill) and shows its orbit (orbit), in the next color, which is drawn at random near the family
-  // color (the last one set on the color subpanel's picker) after each click (user 2026-12-18)
-  fill: true, orbits: true, fam: { h: .58, s: .5, v: .97, a: 1 }, next: { h: .58, s: .5, v: .97, a: 1 } };
+  // a click colors its region and shows its orbit, in the next color, which is drawn at random near the family color (the last
+  // one set on the view panel's picker) after each click (user 2026-12-18)
+  fam: { h: .58, s: .5, v: .97, a: 1 }, next: { h: .58, s: .5, v: .97, a: 1 } };
 const S = JSON.parse(JSON.stringify(DEFAULT));
 const r3 = x => +x.toFixed(3);
 const snap = () => ({ k: S.k, r: +S.r.toFixed(5), model: S.model, speed: +S.speed.toPrecision(3), from: +S.from.toFixed(5), to: +S.to.toFixed(5), pt: S.pt.map(x => +x.toFixed(5)),
   regions: S.regions.map(g => ({ pt: g.pt.map(x => +x.toFixed(6)), c: hsv(g.c), f: g.f ? 1 : 0, o: g.o ? 1 : 0 })),
-  fill: S.fill, orbits: S.orbits, fam: hsv(S.fam), next: hsv(S.next) });
+  fam: hsv(S.fam), next: hsv(S.next) });
 const hsv = c => ({ h: r3(c.h), s: r3(c.s), v: r3(c.v), a: r3(c.a ?? 1) });
 let undo = [], redo = [];
 function commit() { const s = JSON.stringify(snap()); if (undo.at(-1) !== s) { undo.push(s); if (undo.length > 200) undo.shift(); redo = []; } buttons(); remember(); }
@@ -220,7 +214,6 @@ function applyState(o) {
   const col = (c, d) => { c = c && typeof c === 'object' ? c : {}; return { h: num(c.h, d.h, 0, 1), s: num(c.s, d.s, 0, 1), v: num(c.v, d.v, 0, 1), a: num(c.a, d.a ?? 1, 0, 1) }; };
   if (Array.isArray(o.regions)) S.regions = o.regions.filter(g => g && isPt(g.pt)).slice(0, 60).map(g =>
     ({ pt: g.pt.slice(), c: col(g.c, { h: 0, s: .55, v: .95, a: 1 }), f: g.f === undefined ? 1 : +!!g.f, o: +!!g.o }));   // older states: regions only
-  if (typeof o.fill === 'boolean') S.fill = o.fill; if (typeof o.orbits === 'boolean') S.orbits = o.orbits;
   if (o.fam) S.fam = col(o.fam, S.fam); if (o.next) S.next = col(o.next, S.next);
   cgsUI.closePopMenu();
   sides.set(S.k); models.set(S.model); syncControls(); syncColor(); dirty = true; buttons(); remember();
@@ -309,17 +302,19 @@ function draw(film = false) {
   // orbit (of the point the mouse was last over, off the table): small dots, finer where they crowd (by how many
   // share an 8px square), lightening step by step from black at the start, so a closed orbit's way back to its first
   // region can be read off
-  // the clicked points' orbits, each in its color, lightening the same way toward white (user 2026-12-18), drawn in the film too
-  for (const g of S.regions) if (g.o) dots(orbitOf(g), b => { const t = .85 * b / 47, c = hsv2rgb(g.c.h, g.c.s, g.c.v).map(x => Math.round(255 * (x + (1 - x) * t))); return `rgba(${c},${g.c.a ?? 1})`; }, true);
+  // the clicked points' orbits, each in its region's color, fading (more translucent) along the way, to a tenth at the end
+  // (user 2026-12-18), drawn in the film too
+  for (const g of S.regions) if (g.o) { const c = hsv2rgb(g.c.h, g.c.s, g.c.v).map(x => Math.round(255 * x));
+    dots(orbitOf(g), b => `rgba(${c},${1 - .9 * Math.pow(b / 47, .7)})`, b => `rgba(0,0,0,${.5 * (1 - .9 * Math.pow(b / 47, .7))})`); }
   if (showOrbit && !film) dots(orbit, b => { const g = Math.round(225 * b / 47); return `rgb(${g},${g},${g})`; });
 }
-function dots(orbit, shade, ring = false) {
+function dots(orbit, shade, ring = null) {
   const NB = 48, N = orbit.length, band = i => Math.min(NB - 1, Math.floor(i * NB / Math.max(1, N)));
   const pts = orbit.map(p => toScr(disp(p))), cell = ([x, y]) => Math.floor(x / 8) * 8192 + Math.floor(y / 8), n = new Map();
   for (const p of pts) { const c = cell(p); n.set(c, (n.get(c) || 0) + 1); }
   for (let i = N - 1; i >= 0;) { const b = band(i); ctx.fillStyle = shade(b); ctx.beginPath();   // light first, so the early dark steps sit on top
     for (; i >= 0 && band(i) === b; i--) { const p = pts[i], r = Math.max(.8, 3.4 / Math.sqrt(n.get(cell(p)))); ctx.moveTo(p[0] + r, p[1]); ctx.arc(p[0], p[1], r, 0, 7); }
-    ctx.fill(); if (ring) { ctx.lineWidth = .6; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.stroke(); } }
+    ctx.fill(); if (ring) { ctx.lineWidth = .6; ctx.strokeStyle = ring(b); ctx.stroke(); } }
 }
 const orbitCache = new WeakMap();
 function orbitOf(g) { const key = gen + '|' + g.pt; let e = orbitCache.get(g);
@@ -416,7 +411,7 @@ const kleinAt = e => { const p = diskAt(e); if (Math.hypot(...p) >= 1 || !G) ret
 // the orbit's point: where the mouse is (or a finger drags), when that is in the disk and off the table
 const place = e => { const p = diskAt(e); if (G && Math.hypot(...p) < .9999 && kleinAt(e)) { S.pt = p; remember(); } };
 const regionAt = k => S.regions.find(g => cellsOf(g).some(c => OB.inCell(c, k)));   // a colored region, or an orbit's (its images are where the orbit goes)
-function addRegion(k, hold = false) { const g = { pt: k, c: { ...S.next }, f: hold || S.fill ? 1 : 0, o: !hold && S.orbits ? 1 : 0 }; S.regions.push(g); rollNext(); return g; }
+function addRegion(k, hold = false) { const g = { pt: k, c: { ...S.next }, f: 1, o: hold ? 0 : 1 }; S.regions.push(g); rollNext(); return g; }
 // the next color: near the family color, at random (hue within ±0.09, saturation ±0.15, brightness ±0.08)
 const jit = (x, d, wrap) => { const y = x + (Math.random() * 2 - 1) * d; return wrap ? (y % 1 + 1) % 1 : Math.max(0, Math.min(1, y)); };
 // and the family's hue drifts on a little with every color drawn (0.035, a turn in about 29 colors), so colors seldom repeat (user 2026-12-18)
@@ -426,7 +421,7 @@ cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') showOrb
   if (!press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) { press.moved = true; stage.classList.add('cgs-dragging'); }
   if (press.moved) place(e); });
 cv.addEventListener('pointerup', e => { if (!press) return; const moved = press.moved; press = null; stage.classList.remove('cgs-dragging');
-  if (!moved) { const k = kleinAt(e); if (!k) return; const g = regionAt(k); if (g) S.regions.splice(S.regions.indexOf(g), 1); else if (S.fill || S.orbits) addRegion(k); }
+  if (!moved) { const k = kleinAt(e); if (!k) return; const g = regionAt(k); if (g) S.regions.splice(S.regions.indexOf(g), 1); else addRegion(k); }
   commit(); });
 cv.addEventListener('wheel', e => { e.preventDefault(); const b = cv.getBoundingClientRect();
   zoomAt(e.clientX - b.left, e.clientY - b.top, Math.exp(-e.deltaY * (e.deltaMode ? 40 : 1) * (e.ctrlKey ? .01 : .002))); }, { passive: false });
@@ -457,21 +452,16 @@ const P = '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-wid
 const sides = cgsUI.beads({ el: '#sides', values: [3, 4, 5, 6, 7, 8, 9, 10], value: S.k, tip: 'Number of sides',
   onPick: k => { stopPlay(); S.k = k; S.r = Math.min(S.r, RMAX()); dirty = true; syncControls(); commit(); } });
 const PDISK = P + '<circle cx="20" cy="20" r="14"/><path d="M6.7 15.6A24.2 24.2 0 0 1 22.8 33.7"/></svg>';
-document.querySelector('[data-key=model] .cgs-ptog').innerHTML = PDISK;   // the model key shows the Poincaré glyph (user 2026-12-16)
 const models = cgsUI.choices({ el: '#models', value: S.model, cols: 4, onPick: m => { S.model = m; commit(); }, items: [
   { key: 'poincare', name: 'Poincaré disk', icon: PDISK },
   { key: 'klein', name: 'Klein disk', icon: P + '<circle cx="20" cy="20" r="14"/><path d="M6.7 15.6L22.8 33.7"/></svg>' } ] });
 
-// ---- color subpanel: what a click does (lit toggles), and the next color (picker; setting it sets the family) ----
-const tog = (id, key, on, off) => { const b = $(id);
-  const sync = () => { b.classList.toggle('on', S[key]); b.setAttribute('aria-pressed', S[key]); b.dataset.tip = S[key] ? on : off; };
-  b.onclick = () => { S[key] = !S[key]; sync(); commit(); b.blur(); }; return sync; };
-const syncFill = tog('tfill', 'fill', 'A click colors the region and its images (on)', 'A click colors the region and its images (off)');
-const syncOrb = tog('torbit', 'orbits', 'A click shows the orbit, lightening as it goes (on)', 'A click shows the orbit, lightening as it goes (off)');
-const cpick = cgsUI.colorPicker({ el: '#cpick', color: S.next, onInput: c => { S.fam = { ...c }; remember(); } });
+// ---- color (view panel): the next color (picker; setting it sets the family), and clear all ----
+const cpick = cgsUI.colorPicker({ el: '#cpick', color: S.next, opacity: false, onInput: c => { S.fam = { ...c }; remember(); } });
 $('cpick').addEventListener('pointerdown', () => addEventListener('pointerup', () => commit(), { once: true }));
 $('cpick').dataset.tip = 'The next click\'s color (each click then draws a new one near it)';
-function syncColor() { syncFill(); syncOrb(); cpick.set(S.next); }
+function syncColor() { cpick.set(S.next); }
+$('clearall').onclick = () => { S.regions = []; commit(); $('clearall').blur(); };
 
 // ---- animate ----
 const gos = [...document.querySelectorAll('.ob-go')];
@@ -547,7 +537,6 @@ $('save').onclick = async () => { $('save').blur(); tray.add({ ...snap(), saved:
 
 // ---- standards: collapsible panels, full screen, copy state, remembered state ----
 cgsUI.cpanels({ root: '#cp', key: SLUG + '-panels3', defaultOpen: ['polygon'] });
-cgsUI.cpanels({ root: '#cpv', key: SLUG + '-vpanels', defaultOpen: ['color'] });
 cgsUI.fullscreen();
 cgsUI.copyState({ name: 'Hyperbolic Outer Billiards', slug: SLUG, collect: snap });
 window.outerBilliards = { collectState: snap, applyState, web: () => web.length, gpu: () => !!gl, orbit: () => orbit, cells: () => S.regions.map(cellsOf), scr: p => toScr(disp(p)), renderVideo };
