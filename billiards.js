@@ -52,10 +52,12 @@ function inside(G, p) { if (p[0] * p[0] + p[1] * p[1] > 1) return true; const V 
   for (let i = 0; i < k; i++) if (cross(V[i], V[(i + 1) % k], p) <= 1e-13) return false; return true; }
 
 // the orbit (the notebook's MapPoint[1]), forward (dir 1) or backward (dir -1), carried on until it comes back to its
-// start (.closed), or is exhausted: cap points, the table, a singular line, or numerical infinity
-function orbit(G, p0, cap, dir = 1) { const pts = []; let p = p0; const tol = 1e-7 * Math.max(1e-6, 1 - p0[0] * p0[0] - p0[1] * p0[1]);
+// start (.closed), or is exhausted: cap points, the table, a singular line, or numerical infinity.
+// Given home (p0's region, a cell), it also stops on coming back into that region (.closed): its period, one dot per
+// image, rather than going round and round inside each image as a ring of dots (user 2026-12-13, 2026-12-18)
+function orbit(G, p0, cap, dir = 1, home = null) { const pts = []; let p = p0; const tol = 1e-7 * Math.max(1e-6, 1 - p0[0] * p0[0] - p0[1] * p0[1]);
   for (let i = 0; i < cap && p; i++) { pts.push(p); if (inside(G, p)) break; const w = which(G, p, dir); p = w.length === 1 ? G.rots[w[0]](p) : null;
-    if (p && Math.abs(p[0] - p0[0]) < tol && Math.abs(p[1] - p0[1]) < tol) { pts.closed = true; break; } }
+    if (p && ((Math.abs(p[0] - p0[0]) < tol && Math.abs(p[1] - p0[1]) < tol) || (home && inCell(home, p)))) { pts.closed = true; break; } }
   return pts; }
 
 // the region of the web around p: the points whose orbits turn about the same vertices as p's for `steps` steps.
@@ -87,8 +89,8 @@ function clipCell(poly, l) {
   return out.length > 1 ? out : [];
 }
 function cell(G, p, steps) {
-  const V = G.V, k = V.length; let poly = [[1, 0, 1], [0, 1, 1], [-1, 0, 1], [0, -1, 1]], M = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], q = p;
-  for (let j = 0; j < steps && poly.length; j++) {
+  const V = G.V, k = V.length; let poly = [[1, 0, 1], [0, 1, 1], [-1, 0, 1], [0, -1, 1]], M = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], q = p, j = 0;
+  for (; j < steps && poly.length; j++) {
     if (inside(G, q)) break; const w = which(G, q, 1); if (w.length !== 1) break; const i = w[0], a = V[i];
     for (const b of [V[(i + 1) % k], V[(i + k - 1) % k]]) {
       const l = [a[1] - b[1], b[0] - a[0], a[0] * b[1] - a[1] * b[0]];           // cross(q, a, b) >= 0, as a line
@@ -98,6 +100,7 @@ function cell(G, p, steps) {
     const s = Math.max(Math.abs(M[2][2]), 1); if (s > 1e6) M = M.map(row => row.map(x => x / s));   // only the lines' directions matter
     q = G.rots[i](q);
   }
+  poly.depth = j;            // how many steps of p's orbit the cell is cut by (fewer than steps when it leaves early)
   return poly;
 }
 function inCell(poly, p) { if (!poly.length || p[0] * p[0] + p[1] * p[1] >= 1) return false;
@@ -119,13 +122,31 @@ function track(G, p, steps, rate = .25) {
   const c = cell(G, p, steps); if (!c.length || !inCell(c, p)) return p;
   const m = centroid(c); if (!m || m[0] * m[0] + m[1] * m[1] >= 1 - 1e-9 || inside(G, m) || !inCell(c, m)) return p;
   return [p[0] + rate * (m[0] - p[0]), p[1] + rate * (m[1] - p[1])]; }
+// the cells of p's forward orbit, up to its period (until it comes back into its first cell; then .closed), cap cells and
+// at most ms milliseconds. Fast (user 2026-12-18: "maybe the animation can optimize calculating regions and orbits if it
+// knows what they were"): the first cell is worked out once, and each later one is that cell carried along by the same
+// half-turns as the point, which hold on the whole cell for as many steps as it was cut by (home.depth) (a half-turn keeps lines straight and
+// the circle at infinity, so a corner's arc flag carries over). After that, each cell is worked out afresh.
+function forwardCells(G, p, steps, cap, ms = 1e9) {
+  const out = []; if (p[0] * p[0] + p[1] * p[1] >= 1 || inside(G, p)) return out;
+  const home = cell(G, p, steps), h = home.length && inCell(home, p) ? home : null;
+  const tol = 1e-7 * Math.max(1e-6, 1 - p[0] * p[0] - p[1] * p[1]), t0 = Date.now();
+  let q = p, poly = h;
+  for (let i = 0; i < cap; i++) {
+    if (q[0] * q[0] + q[1] * q[1] >= 1 || inside(G, q)) break;
+    const c = poly || cell(G, q, steps); if (c.length) out.push(c);
+    const w = which(G, q, 1); if (w.length !== 1) break; const R = G.rots[w[0]];
+    poly = poly && i + 1 < h.depth ? poly.map(A => { const B = R(A); return [B[0], B[1], A[2]]; }) : null;
+    q = R(q);
+    if ((h && inCell(h, q)) || (Math.abs(q[0] - p[0]) < tol && Math.abs(q[1] - p[1]) < tol)) { out.closed = true; break; }
+    if ((i & 7) === 7 && Date.now() - t0 > ms) break; }
+  return out; }
 // a region and all its images: the cells around p's forward orbit and, unless that closes up, its backward orbit
 // (up to cap points each way, and for at most ms milliseconds)
 function images(G, p, steps, cap, ms = 1e9) {
-  if (p[0] * p[0] + p[1] * p[1] >= 1 || inside(G, p)) return [];
-  const f = orbit(G, p, cap, 1), pts = f.closed ? f : f.concat(orbit(G, p, cap, -1).slice(1));
-  const out = [], t0 = Date.now();
-  for (let i = 0; i < pts.length; i++) { const q = pts[i];
+  const t0 = Date.now(), out = forwardCells(G, p, steps, cap, ms); if (!out.length || out.closed) return out;
+  const b = orbit(G, p, cap, -1).slice(1);
+  for (let i = 0; i < b.length; i++) { const q = b[i];
     if (q[0] * q[0] + q[1] * q[1] < 1 && !inside(G, q)) { const c = cell(G, q, steps); if (c.length) out.push(c); }
     if ((i & 7) === 7 && Date.now() - t0 > ms) break; }
   return out;
@@ -155,6 +176,6 @@ function web(G, depth, maxSeg) {
   return out;
 }
 
-const OB = { poinc2klein, klein2poinc, halfTurn, angleOf, stopsFor, table, which, inside, orbit, web, cell, inCell, images, centroid, track };
+const OB = { poinc2klein, klein2poinc, halfTurn, angleOf, stopsFor, table, which, inside, orbit, web, cell, inCell, forwardCells, images, centroid, track };
 if (typeof module !== 'undefined') module.exports = OB; else window.OB = OB;
 })();

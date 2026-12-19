@@ -15,9 +15,9 @@
 <meta name="twitter:card" content="summary">
 <meta name="description" content="Outer billiards around a regular polygon in the hyperbolic plane; slide or animate its radius, pausing where the angles are π/n: a web port of the 2013 Mathematica demo.">
 <!-- og:end -->
-<link rel="stylesheet" href="https://chaimgoodmanstrauss.com/cgs-ui.css?v=2026121603">
-<script src="https://chaimgoodmanstrauss.com/cgs-ui.js?v=2026121603"></script>
-<script src="billiards.js?v=202612181230"></script>
+<link rel="stylesheet" href="https://chaimgoodmanstrauss.com/cgs-ui.css?v=2026121808">
+<script src="https://chaimgoodmanstrauss.com/cgs-ui.js?v=2026121808"></script>
+<script src="billiards.js?v=202612182320"></script>
 <script src="lib/mp4-muxer.js?v=5.2.1"></script>
 <style>
   /* app-only: the view (the notebook's gray background) and the sliders. Every other control comes from cgs-ui.css. */
@@ -31,8 +31,6 @@
   /* stops (interior angle π/n) as ticks under the radius slider; 8px = half the native thumb */
   #ticks { position: relative; height: 12px; margin: 0 8px; }
   #ticks i { position: absolute; top: 0; width: 2px; height: 10px; margin-left: -1px; background: var(--cgs-text-muted); }
-  .ob-sides { margin: 0 0 4px; }
-  .ob-sides .cgs-beads { flex: 1; min-width: 0; margin: 0; }
   /* start and stop keys of the animation and recording, over the radius slider: brackets, dragged along it */
   #keys { position: relative; height: 16px; margin: 0 8px -2px; }
   #keys .ob-key { position: absolute; top: 0; width: 18px; height: 16px; margin-left: -9px; color: var(--cgs-accent); cursor: ew-resize; touch-action: none; }
@@ -54,13 +52,15 @@
 </div>
 
 <aside class="cgs-panel">
-  <div class="cgs-paneltitle"><h2 class="cgs-pbig">Outer</h2><h3>billiards in<br>the hyperbolic plane</h3></div>
+  <div class="cgs-paneltitle cgs-stack" data-info="#laelInfo"><h2 class="cgs-pbig">Outer Billiards</h2><h3>in the hyperbolic plane</h3></div>
+  <div class="cgs-float" id="laelInfo" hidden>Lael Edwards-Costa, <a href="https://arxiv.org/abs/2510.11869" target="_blank" rel="noopener"><i>Outer length billiards on polygons</i></a> (2025)</div>
   <div class="cgs-cpanels" id="cp">
-    <section class="cgs-plate cgs-cpanel" data-key="polygon" data-name="polygon">
-      <button type="button" class="cgs-ptog" data-tip="Polygon" aria-label="Polygon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l8.1 5.9-3.1 9.6H7l-3.1-9.6z"/></svg></button>
+    <!-- the number of sides: a dial key (the kit's dynamic key, user 2026-12-18) in place of the polygon panel, added by script -->
+    <!-- the radius and its animation, a panel of their own (user 2026-12-18) -->
+    <section class="cgs-plate cgs-cpanel" data-key="radius" data-name="radius">
+      <button type="button" class="cgs-ptog" data-tip="Radius" aria-label="Radius"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 12h9"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></button>
       <div class="cgs-pbody">
-        <div class="cgs-irow ob-sides"><span class="cgs-iglyph" id="kglyph"></span><div id="sides"></div></div>
-        <div class="cgs-irow ob-radius"><span class="cgs-iglyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 12h9"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg></span>
+        <div class="ob-radius">
           <div class="ob-slider">
             <div id="keys"></div>
             <input type="range" id="radius" min="0.01" max="1.23" step="0.0005" aria-label="Radius of the polygon" data-tip="Radius of the polygon">
@@ -77,12 +77,12 @@
 
     <!-- the view panel: model and color subpanels (user 2026-12-18) -->
     <section class="cgs-plate cgs-cpanel" data-key="view" data-name="view">
-      <button type="button" class="cgs-ptog" data-tip="View" aria-label="View"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <button type="button" class="cgs-ptog" data-tip="View" aria-label="View"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
       <div class="cgs-pbody">
         <!-- model, then color (user 2026-12-18: always shown, no keys) -->
         <div id="models"></div>
         <div class="ob-color"><div id="cpick"></div>
-          <button class="cgs-ib" id="clearall" data-tip="Clear all colors and orbits" aria-label="Clear all colors and orbits"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 10.5v6M14 10.5v6"/></svg></button>
+          <button class="cgs-ib" id="clearall" data-tip="Clear all colors" aria-label="Clear all colors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 10.5v6M14 10.5v6"/></svg></button>
         </div>
       </div>
     </section>
@@ -101,7 +101,7 @@
     </section>
 
     <section class="cgs-plate cgs-cpanel" data-key="about" data-name="about">
-      <button type="button" class="cgs-ptog" data-tip="About" aria-label="About"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
+      <button type="button" class="cgs-ptog" data-tip="About" aria-label="About"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.75" r="1.1" fill="currentColor" stroke="none"/></svg></button>
       <div class="cgs-pbody">
         <p>See: Lael Edwards-Costa, <a href="https://arxiv.org/abs/2510.11869" target="_blank" rel="noopener"><i>Outer length billiards on polygons</i></a> (2025).</p>
         <p>Thanks to Sergei Tabachnikov and Ananya Uppal.</p>
@@ -118,7 +118,6 @@ const RMIN = 0.01, MAXSEG = 40000;
 // the radius slider ends a little past where the web empties out: beyond it every orbit soon runs off to infinity and the
 // web is only the cone lines (found by counting the web's segments against the radius, by sides)
 const RMAXK = { 3: .67, 4: 1, 5: 1.23, 6: 1.42, 7: 1.58, 8: 1.72, 9: 1.84, 10: 1.95 }, RMAX = () => RMAXK[S.k];
-const OCAP = 20000;                                  // the orbit runs until it closes up or this many points
 const RCAP = 1500, RCAP_MOVING = 150;                // images of a region, each way (fewer while the radius moves)
 
 // ---- the web on the GPU: every pixel follows its own orbit and keeps its distance to the nearest singular line ----
@@ -189,13 +188,13 @@ function gpuWeb(w, h, q, H) {
 // ---- state (the Manipulate's controls, plus the radius and the colored regions) ----
 const DEFAULT = { k: 5, r: .5,                        // earlier than the right-angled pentagon's stop, so play runs through it (user 2026-12-18)
   model: 'poincare', speed: .25, from: 0.05, to: 3, pt: [0, -0.8], regions: [],
-  // a click colors its region and shows its orbit, in the next color, which is drawn at random near the family color (the last
+  // a click colors its region (no orbit kept: user 2026-12-18) in the next color, which is drawn at random near the family color (the last
   // one set on the view panel's picker) after each click (user 2026-12-18)
   fam: { h: .58, s: .5, v: .97, a: 1 }, next: { h: .58, s: .5, v: .97, a: 1 } };
 const S = JSON.parse(JSON.stringify(DEFAULT));
 const r3 = x => +x.toFixed(3);
-const snap = () => ({ k: S.k, r: +S.r.toFixed(5), model: S.model, speed: +S.speed.toPrecision(3), from: +S.from.toFixed(5), to: +S.to.toFixed(5), pt: S.pt.map(x => +x.toFixed(5)),
-  regions: S.regions.map(g => ({ pt: g.pt.map(x => +x.toFixed(6)), c: hsv(g.c), f: g.f ? 1 : 0, o: g.o ? 1 : 0 })),
+const snap = () => ({ k: S.k, r: +S.r.toFixed(5), model: S.model, speed: +S.speed.toPrecision(3), from: +S.from.toFixed(5), to: +S.to.toFixed(5),
+  regions: S.regions.map(g => ({ pt: g.pt.map(x => +x.toFixed(6)), c: hsv(g.c), f: g.f ? 1 : 0 })),
   fam: hsv(S.fam), next: hsv(S.next) });
 const hsv = c => ({ h: r3(c.h), s: r3(c.s), v: r3(c.v), a: r3(c.a ?? 1) });
 let undo = [], redo = [];
@@ -210,10 +209,9 @@ function applyState(o) {
   if (o.model === 'poincare' || o.model === 'klein') S.model = o.model;
   S.speed = num(o.speed, S.speed, SPMIN, SPMAX); S.from = num(o.from, S.from, RMIN, 3); S.to = num(o.to, S.to, RMIN, 3);
   const isPt = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && Math.hypot(...p) < 1;
-  if (isPt(o.pt)) S.pt = o.pt.slice();
   const col = (c, d) => { c = c && typeof c === 'object' ? c : {}; return { h: num(c.h, d.h, 0, 1), s: num(c.s, d.s, 0, 1), v: num(c.v, d.v, 0, 1), a: num(c.a, d.a ?? 1, 0, 1) }; };
   if (Array.isArray(o.regions)) S.regions = o.regions.filter(g => g && isPt(g.pt)).slice(0, 60).map(g =>
-    ({ pt: g.pt.slice(), c: col(g.c, { h: 0, s: .55, v: .95, a: 1 }), f: g.f === undefined ? 1 : +!!g.f, o: +!!g.o }));   // older states: regions only
+    ({ pt: g.pt.slice(), c: col(g.c, { h: 0, s: .55, v: .95, a: 1 }), f: g.f === undefined ? 1 : +!!g.f }));   // older states: regions only
   if (o.fam) S.fam = col(o.fam, S.fam); if (o.next) S.next = col(o.next, S.next);
   cgsUI.closePopMenu();
   sides.set(S.k); models.set(S.model); syncControls(); syncColor(); dirty = true; buttons(); remember();
@@ -228,7 +226,7 @@ const inside = p => OB.inside(G, p);
 const buildWeb = () => OB.web(G, depth(), MAXSEG);
 
 // ---- drawing ----
-let dirty = true, web = [], orbit = [], orbitKey = '';
+let dirty = true, web = [], orbitCells = [], orbitKey = '', hoverHold = null;
 let cx0 = 0, cy0 = 0, D = 1;                        // disk center and radius in css px
 let D0 = 1, mx0 = 0, my0 = 0;                       // the unzoomed disk's radius, and the middle of the view
 // zoom: wheel / trackpad pinch about the pointer, two-finger pinch on touch; 1 = the whole disk (not saved)
@@ -281,12 +279,22 @@ function draw(film = false) {
   D0 = Math.max(1, Math.min(W, H - top) / 2 - 10); mx0 = W / 2; my0 = top + (H - top) / 2;
   D = D0 * view.z; cx0 = mx0 - D * view.x; cy0 = my0 + D * view.y;   // zoomed: the disk point view.x, view.y sits mid-view
   if (dirty) { setupTable(); if (!gl) web = buildWeb(); dirty = false; }
-  const kp = S.model === 'klein' ? S.pt : poinc2klein(S.pt), ok = gen + '|' + kp;
-  if (ok !== orbitKey) { orbitKey = ok; orbit = OB.orbit(G, kp, OCAP); }
   // disk
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx0, cy0, D, 0, 7); ctx.fill();
   // colored regions, under the web
   for (const g of S.regions) { if (!g.f) continue; const cells = cellsOf(g); if (!cells.length) continue; ctx.fillStyle = css(g.c); ctx.beginPath(); cells.forEach(cellPath); ctx.fill(); }
+  // the orbit: only of the point under the mouse (or finger), only while it is over the disk, never kept or drawn otherwise
+  // (user 2026-12-18). No dots: the regions its points lie in are colored (user 2026-12-18), in the color a click would give,
+  // lightening step by step along the orbit, so a closed orbit's way back to its first region can be read off. Under the web.
+  // After a click, not until the mouse is in another region: otherwise a region just cleared is painted again at once (user 2026-12-18)
+  const kp = S.model === 'klein' ? S.pt : poinc2klein(S.pt);
+  if (hoverHold && !OB.inCell(hoverHold, kp)) hoverHold = null;
+  if (showOrbit && !film && !hoverHold) { const ok = gen + '|' + kp;
+    if (ok !== orbitKey) { orbitKey = ok; orbitCells = OB.forwardCells(G, kp, depth() + 1, RCAP, moving() ? 8 : 40); }
+    const NB = 24, N = orbitCells.length, c = hsv2rgb(S.next.h, S.next.s, S.next.v).map(x => Math.round(255 * x));
+    for (let b = NB - 1; b >= 0; b--) { ctx.fillStyle = `rgba(${c},${1 - .75 * b / (NB - 1)})`; ctx.beginPath();
+      for (let i = Math.floor(b * N / NB); i < Math.floor((b + 1) * N / NB); i++) cellPath(orbitCells[i]); ctx.fill(); } }
+  else if (orbitCells.length) { orbitCells = []; orbitKey = ''; }
   // web: from the GPU (at screen-pixel size while the radius moves), or the CPU's segments
   if (gl) { const q = moving() ? Math.min(dpr, 1) : dpr; gpuWeb(Math.round(W * q), Math.round(H * q), q, H); ctx.drawImage(glc, 0, 0, W, H); }
   else { ctx.lineWidth = .7; ctx.strokeStyle = '#1f7a1f'; ctx.beginPath(); for (const [a, b] of web) geo(a, b); ctx.stroke(); }
@@ -299,26 +307,8 @@ function draw(film = false) {
     ctx.strokeStyle = '#2742d6'; ctx.beginPath(); for (const [a, b] of G.fwdSing) geo(a, b); ctx.stroke();
     ctx.strokeStyle = '#d62727'; ctx.beginPath(); for (const [a, b] of G.bwdSing) geo(a, b); ctx.stroke(); }
   ctx.strokeStyle = '#999'; ctx.beginPath(); ctx.arc(cx0, cy0, D, 0, 7); ctx.stroke();
-  // orbit (of the point the mouse was last over, off the table): small dots, finer where they crowd (by how many
-  // share an 8px square), lightening step by step from black at the start, so a closed orbit's way back to its first
-  // region can be read off
-  // the clicked points' orbits, each in its region's color, fading (more translucent) along the way, to a tenth at the end
-  // (user 2026-12-18), drawn in the film too
-  for (const g of S.regions) if (g.o) { const c = hsv2rgb(g.c.h, g.c.s, g.c.v).map(x => Math.round(255 * x));
-    dots(orbitOf(g), b => `rgba(${c},${1 - .9 * Math.pow(b / 47, .7)})`, b => `rgba(0,0,0,${.5 * (1 - .9 * Math.pow(b / 47, .7))})`); }
-  if (showOrbit && !film) dots(orbit, b => { const g = Math.round(225 * b / 47); return `rgb(${g},${g},${g})`; });
 }
-function dots(orbit, shade, ring = null) {
-  const NB = 48, N = orbit.length, band = i => Math.min(NB - 1, Math.floor(i * NB / Math.max(1, N)));
-  const pts = orbit.map(p => toScr(disp(p))), cell = ([x, y]) => Math.floor(x / 8) * 8192 + Math.floor(y / 8), n = new Map();
-  for (const p of pts) { const c = cell(p); n.set(c, (n.get(c) || 0) + 1); }
-  for (let i = N - 1; i >= 0;) { const b = band(i); ctx.fillStyle = shade(b); ctx.beginPath();   // light first, so the early dark steps sit on top
-    for (; i >= 0 && band(i) === b; i--) { const p = pts[i], r = Math.max(.8, 3.4 / Math.sqrt(n.get(cell(p)))); ctx.moveTo(p[0] + r, p[1]); ctx.arc(p[0], p[1], r, 0, 7); }
-    ctx.fill(); if (ring) { ctx.lineWidth = .6; ctx.strokeStyle = ring(b); ctx.stroke(); } }
-}
-const orbitCache = new WeakMap();
-function orbitOf(g) { const key = gen + '|' + g.pt; let e = orbitCache.get(g);
-  if (!e || e.key !== key) orbitCache.set(g, e = { key, pts: OB.orbit(G, g.pt, OCAP) }); return e.pts; }
+// the tracked points are never drawn: the only points ever drawn are the hover orbit's (user 2026-12-18)
 // a new radius: the colored regions' points are carried along to it in steps of at most 0.01, each step moving them to the
 // middle of their regions in that step's table (billiards.js track), so the regions move steadily and no wall jumps a point
 function moveRadius(r1) {
@@ -332,7 +322,7 @@ function moveRadius(r1) {
 let stops = [], sliding = false;
 const rIn = $('radius'), ticks = $('ticks');
 function syncControls() {
-  stops = stopsFor(S.k); $('kglyph').innerHTML = P + `<path d="${poly(S.k)}"/></svg>`; $('sides').dataset.tip = S.k + ' sides';
+  stops = stopsFor(S.k);
   ticks.innerHTML = stops.map(s => `<i style="left:${(s.r - RMIN) / (RMAX() - RMIN) * 100}%"></i>`).join('');
   rIn.max = RMAX(); rIn.value = S.r; placeKeys();
   speed.set(Math.log(S.speed / SPMIN) / Math.log(SPMAX / SPMIN));
@@ -403,15 +393,15 @@ let press = null, optDown = false;
 addEventListener('keydown', e => { if (e.key === 'Alt') optDown = true; });
 addEventListener('keyup', e => { if (e.key === 'Alt') optDown = false; });
 addEventListener('blur', () => { optDown = false; });
-// the orbit shows only while the mouse is over the disk (a touch screen, with no hover, always shows it)
-let showOrbit = !matchMedia('(hover: hover)').matches;
+// the orbit shows only while the mouse is over the disk (on a touch screen, while a finger is down on it)
+let showOrbit = false;
 cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') showOrbit = false; });
 const diskAt = e => { const b = cv.getBoundingClientRect(); return toDisk(e.clientX - b.left, e.clientY - b.top); };
 const kleinAt = e => { const p = diskAt(e); if (Math.hypot(...p) >= 1 || !G) return null; const k = S.model === 'klein' ? p : poinc2klein(p); return inside(k) ? null : k; };
 // the orbit's point: where the mouse is (or a finger drags), when that is in the disk and off the table
-const place = e => { const p = diskAt(e); if (G && Math.hypot(...p) < .9999 && kleinAt(e)) { S.pt = p; remember(); } };
-const regionAt = k => S.regions.find(g => cellsOf(g).some(c => OB.inCell(c, k)));   // a colored region, or an orbit's (its images are where the orbit goes)
-function addRegion(k, hold = false) { const g = { pt: k, c: { ...S.next }, f: 1, o: hold ? 0 : 1 }; S.regions.push(g); rollNext(); return g; }
+const place = e => { const p = diskAt(e); if (G && Math.hypot(...p) < .9999 && kleinAt(e)) { S.pt = p; } };   // not stored
+const regionAt = k => S.regions.find(g => cellsOf(g).some(c => OB.inCell(c, k)));   // a colored region
+function addRegion(k) { const g = { pt: k, c: { ...S.next }, f: 1 }; S.regions.push(g); rollNext(); return g; }
 // the next color: near the family color, at random (hue within ±0.09, saturation ±0.15, brightness ±0.08)
 const jit = (x, d, wrap) => { const y = x + (Math.random() * 2 - 1) * d; return wrap ? (y % 1 + 1) % 1 : Math.max(0, Math.min(1, y)); };
 // and the family's hue drifts on a little with every color drawn (0.035, a turn in about 29 colors), so colors seldom repeat (user 2026-12-18)
@@ -421,7 +411,8 @@ cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') showOrb
   if (!press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) { press.moved = true; stage.classList.add('cgs-dragging'); }
   if (press.moved) place(e); });
 cv.addEventListener('pointerup', e => { if (!press) return; const moved = press.moved; press = null; stage.classList.remove('cgs-dragging');
-  if (!moved) { const k = kleinAt(e); if (!k) return; const g = regionAt(k); if (g) S.regions.splice(S.regions.indexOf(g), 1); else addRegion(k); }
+  if (!moved) { const k = kleinAt(e); if (!k) return; const g = regionAt(k); if (g) S.regions.splice(S.regions.indexOf(g), 1); else addRegion(k);
+    const h = OB.cell(G, k, depth() + 1); hoverHold = h.length && OB.inCell(h, k) ? h : null; }
   commit(); });
 cv.addEventListener('wheel', e => { e.preventDefault(); const b = cv.getBoundingClientRect();
   zoomAt(e.clientX - b.left, e.clientY - b.top, Math.exp(-e.deltaY * (e.deltaMode ? 40 : 1) * (e.ctrlKey ? .01 : .002))); }, { passive: false });
@@ -434,10 +425,11 @@ cv.addEventListener('pointermove', e => { if (!touches.has(e.pointerId)) return;
   if (pinch && touches.size === 2) { const p = pinchOf(); zoomAt(pinch.x, pinch.y, p.d / Math.max(1, pinch.d), p.x - pinch.x, p.y - pinch.y); pinch = p; e.stopImmediatePropagation(); } }, true);
 const untouch = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
 cv.addEventListener('pointerup', untouch, true); cv.addEventListener('pointercancel', untouch, true);
+for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, e => { if (e.pointerType !== 'mouse') showOrbit = false; });
 cv.addEventListener('pointercancel', () => { press = null; stage.classList.remove('cgs-dragging'); });
 // press and hold on a region: the kit's pop-up (goes away as its menus do) holding the kit's color picker
 let picking = null, picker = null;
-cgsUI.popOn(cv, e => { const k = kleinAt(e); if (!k) return null; picking = regionAt(k) || addRegion(k, true); return [{ label: 'Color' }]; }, { hover: false,
+cgsUI.popOn(cv, e => { const k = kleinAt(e); if (!k) return null; picking = regionAt(k) || addRegion(k); return [{ label: 'Color' }]; }, { hover: false,
   onOpen() { press = null; stage.classList.remove('cgs-dragging');
     const m = [...document.querySelectorAll('.cgs-pop')].pop(); if (!m) return;
     m.textContent = ''; const el = document.createElement('div'); el.className = 'ob-pick'; m.appendChild(el);
@@ -447,10 +439,10 @@ cgsUI.popOn(cv, e => { const k = kleinAt(e); if (!k) return null; picking = regi
   onClose() { if (picker) picker.stop(); picker = picking = null; commit(); } });
 
 // ---- choices ----
-const poly = (k, R = 13) => { let d = ''; for (let i = 0; i < k; i++) { const a = 2 * Math.PI * i / k - Math.PI / 2; d += (i ? 'L' : 'M') + (20 + R * Math.cos(a)).toFixed(2) + ' ' + (21 + R * Math.sin(a)).toFixed(2); } return d + 'z'; };
 const P = '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">';
-const sides = cgsUI.beads({ el: '#sides', values: [3, 4, 5, 6, 7, 8, 9, 10], value: S.k, tip: 'Number of sides',
-  onPick: k => { stopPlay(); S.k = k; S.r = Math.min(S.r, RMAX()); dirty = true; syncControls(); commit(); } });
+// the number of sides: the kit's dial key, the dot going round a circle with a stop for each of 3 to 10 (user 2026-12-18)
+const sides = cgsUI.dialKey({ el: '#cp', name: 'Number of sides', values: [3, 4, 5, 6, 7, 8, 9, 10], value: S.k,
+  onInput: k => { stopPlay(); S.k = k; S.r = Math.min(S.r, RMAX()); dirty = true; syncControls(); commit(); } });
 const PDISK = P + '<circle cx="20" cy="20" r="14"/><path d="M6.7 15.6A24.2 24.2 0 0 1 22.8 33.7"/></svg>';
 const models = cgsUI.choices({ el: '#models', value: S.model, cols: 4, onPick: m => { S.model = m; commit(); }, items: [
   { key: 'poincare', name: 'Poincaré disk', icon: PDISK },
@@ -471,7 +463,7 @@ function buttons() {
 const toggleGo = () => { if (playing) stopPlay(); else { playing = true; holdUntil = 0; if (S.r > keyHi() || S.r < keyLo()) S.r = keyLo(); if (S.r >= keyHi()) pdir = -1; if (S.r <= keyLo()) pdir = 1; buttons(); } };
 for (const b of gos) b.onclick = () => { toggleGo(); b.blur(); };
 // reverse: turns the animation round where it is (or sets which way it starts)
-const revIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4"/><path d="M20 16H5M9 12l-4 4 4 4"/></svg>';
+const revIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4"/><path d="M20 16H5M9 12l-4 4 4 4"/></svg>';
 const revs = [...document.querySelectorAll('.ob-rev')];
 const revTip = () => { for (const b of revs) b.dataset.tip = `Reverse the animation (now ${pdir > 0 ? 'growing' : 'shrinking'})`; };
 for (const b of revs) { b.innerHTML = revIcon; b.onclick = () => { pdir = -pdir; holdUntil = 0; revTip(); b.blur(); }; b.addEventListener('pointerenter', revTip); }
@@ -481,7 +473,7 @@ addEventListener('keydown', e => { if (e.code === 'Space' && (e.target === docum
 //      as the animation does; drawn off screen frame by frame (no need to watch, works in a background tab), encoded
 //      with WebCodecs as H.264 in an MP4. The name is asked first; pressing record again ends it early and saves what is done ----
 let rec = null;                                       // { stop, i, n } while recording
-const FPS = 30, recIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="4.5" fill="currentColor"/></svg>';
+const FPS = 30, recIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor"/><circle cx="12" cy="12" r="4.5" fill="currentColor"/></svg>';
 const tick = () => new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = () => res(); ch.port2.postMessage(0); });   // not throttled in a hidden tab
 function recRadii() {
   const lo = keyLo(), hi = keyHi(), dr = S.speed / FPS, hold = Math.round(.9 * FPS), out = [];
@@ -536,10 +528,10 @@ $('save').onclick = async () => { $('save').blur(); tray.add({ ...snap(), saved:
   if (await cgsUI.saveFile({ slug: SLUG, name: 'outer-billiards.png', types: [{ description: 'PNG image', accept: { 'image/png': ['.png'] } }], blob: pngBlob })) cgsUI.toast('Saved'); };
 
 // ---- standards: collapsible panels, full screen, copy state, remembered state ----
-cgsUI.cpanels({ root: '#cp', key: SLUG + '-panels3', defaultOpen: ['polygon'] });
+cgsUI.cpanels({ root: '#cp', key: SLUG + '-panels4', defaultOpen: ['radius'] });
 cgsUI.fullscreen();
 cgsUI.copyState({ name: 'Hyperbolic Outer Billiards', slug: SLUG, collect: snap });
-window.outerBilliards = { collectState: snap, applyState, web: () => web.length, gpu: () => !!gl, orbit: () => orbit, cells: () => S.regions.map(cellsOf), scr: p => toScr(disp(p)), renderVideo };
+window.outerBilliards = { collectState: snap, applyState, web: () => web.length, gpu: () => !!gl, orbit: () => orbitCells.length, cells: () => S.regions.map(cellsOf), scr: p => toScr(disp(p)), renderVideo };
 syncControls(); syncColor();
 try { const s = JSON.parse(localStorage.getItem(SLUG + '-state')); if (s) applyState(s); } catch {}
 buttons(); recButton(); commit();
