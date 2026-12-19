@@ -15,9 +15,9 @@
 <meta name="twitter:card" content="summary">
 <meta name="description" content="Outer billiards around a regular polygon in the hyperbolic plane; slide or animate its radius, pausing where the angles are π/n: a web port of the 2013 Mathematica demo.">
 <!-- og:end -->
-<link rel="stylesheet" href="https://chaimgoodmanstrauss.com/cgs-ui.css?v=2026121808">
-<script src="https://chaimgoodmanstrauss.com/cgs-ui.js?v=2026121808"></script>
-<script src="billiards.js?v=202612182320"></script>
+<link rel="stylesheet" href="https://chaimgoodmanstrauss.com/cgs-ui.css?v=2026121902">
+<script src="https://chaimgoodmanstrauss.com/cgs-ui.js?v=2026121902"></script>
+<script src="billiards.js?v=202612190900"></script>
 <script src="lib/mp4-muxer.js?v=5.2.1"></script>
 <style>
   /* app-only: the view (the notebook's gray background) and the sliders. Every other control comes from cgs-ui.css. */
@@ -58,7 +58,7 @@
     <!-- the number of sides: a dial key (the kit's dynamic key, user 2026-12-18) in place of the polygon panel, added by script -->
     <!-- the radius and its animation, a panel of their own (user 2026-12-18) -->
     <section class="cgs-plate cgs-cpanel" data-key="radius" data-name="radius">
-      <button type="button" class="cgs-ptog" data-tip="Radius" aria-label="Radius"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 12h9"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></button>
+      <button type="button" class="cgs-ptog" data-cgs-icon="go" data-tip="Radius" aria-label="Radius"></button>
       <div class="cgs-pbody">
         <div class="ob-radius">
           <div class="ob-slider">
@@ -93,6 +93,7 @@
         <div class="cgs-icons cgs-big">
           <button class="cgs-ib" data-cgs-icon="save" id="save" data-tip="Save picture (PNG)" aria-label="Save picture"></button>
           <button class="cgs-ib" id="rec" data-tip="Record the animation as a video, from the start key to the stop key (made off screen)" aria-label="Record the animation"></button>
+          <button class="cgs-ib" id="hires" aria-label="High res video"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7.5 5v14M12 5v14M16.5 5v14M3 9.7h18M3 14.3h18"/></svg></button>
           <button class="cgs-ib cgs-fs" data-cgs-icon="fullscreen" data-tip="Full screen (F)" aria-label="Full screen"></button>
           <button class="cgs-ib cgs-fsx" data-cgs-icon="exitFullscreen" data-tip="Exit full screen" aria-label="Exit full screen"></button>
         </div>
@@ -101,7 +102,7 @@
     </section>
 
     <section class="cgs-plate cgs-cpanel" data-key="about" data-name="about">
-      <button type="button" class="cgs-ptog" data-tip="About" aria-label="About"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.75" r="1.1" fill="currentColor" stroke="none"/></svg></button>
+      <button type="button" class="cgs-ptog" data-cgs-icon="about" data-tip="About" aria-label="About"></button>
       <div class="cgs-pbody">
         <p>See: Lael Edwards-Costa, <a href="https://arxiv.org/abs/2510.11869" target="_blank" rel="noopener"><i>Outer length billiards on polygons</i></a> (2025).</p>
         <p>Thanks to Sergei Tabachnikov and Ananya Uppal.</p>
@@ -118,7 +119,7 @@ const RMIN = 0.01, MAXSEG = 40000;
 // the radius slider ends a little past where the web empties out: beyond it every orbit soon runs off to infinity and the
 // web is only the cone lines (found by counting the web's segments against the radius, by sides)
 const RMAXK = { 3: .67, 4: 1, 5: 1.23, 6: 1.42, 7: 1.58, 8: 1.72, 9: 1.84, 10: 1.95 }, RMAX = () => RMAXK[S.k];
-const OCAP = 20000;                                  // a point's orbit runs until it closes up or this many points
+const OCAP = 20000;                                  // a point's orbit runs until it comes back to its region or this many points
 const RCAP = 1500, RCAP_MOVING = 150;                // images of a region, each way (fewer while the radius moves)
 
 // ---- the web on the GPU: every pixel follows its own orbit and keeps its distance to the nearest singular line ----
@@ -137,13 +138,14 @@ void main() {
   else { float w = inversesqrt(1. - r2); vec3 q = vec3(z, 1.); p = q * w;
     u = vec3(w, 0., 0.) + q * (z.x * w * w * w); v = vec3(0., w, 0.) + q * (z.y * w * w * w); }
   float m = 1e9;
-  for (int j = 0; j < 1000; j++) { if (j >= uSteps) break;
+  for (int j = 0; j < 6000; j++) { if (j >= uSteps) break;
     int idx = -1; float sa = 0., sb = 0., prev = dot(uL[uK - 1], p);
     for (int i = 0; i < 10; i++) { if (i >= uK) break; float s = dot(uL[i], p); if (s >= 0. && prev < 0.) { idx = i; sa = s; sb = prev; } prev = s; }
     if (idx < 0) break;                              // in the table
     vec3 La = uL[idx], Lb = uL[(idx + uK - 1) % uK];
     m = min(m, min(abs(sa) / length(vec2(dot(La, u), dot(La, v))), abs(sb) / length(vec2(dot(Lb, u), dot(Lb, v)))));
-    vec3 C = uC[idx]; p = -p - 2. * md(p, C) * C; u = -u - 2. * md(u, C) * C; v = -v - 2. * md(v, C) * C;
+    vec3 C = uC[idx]; p = -p - 2. * md(p, C) * C; p.z = sqrt(1. + dot(p.xy, p.xy));   // back onto the hyperboloid: else rounding draws false lines at depth 1000+
+    u = -u - 2. * md(u, C) * C; v = -v - 2. * md(v, C) * C;
     if (p.z > 1e6) break;                            // lost at infinity
   }
   float px = m * uD, a = clamp(uHalf + .5 - px, 0., 1.) - clamp(.5 - uHalf - px, 0., 1.);
@@ -169,18 +171,53 @@ function glInit() {
 glInit();
 glc.addEventListener('webglcontextlost', e => { e.preventDefault(); glKey = 'lost'; });
 glc.addEventListener('webglcontextrestored', glInit);
-// the web's depth is not a control: always as deep as is reasonable (less while the radius moves, and on the CPU)
+// the web's depth is not a control: 150 while the radius moves, 400 at once when it doesn't, and once the view has been still
+// a moment refined to 1000 and then 2000 (user 2026-12-19); 50 on the CPU. A high res video is drawn at 5000
+const FINE = [1000, 2000], HIRES = 5000, STILL = 250;   // ms
 const depth = () => !gl ? 50 : moving() ? 150 : 400;
-function gpuWeb(w, h, q, H) {
-  const key = [gen, depth(), S.model, w, h, q, cx0, cy0, D].join();
-  if (key === glKey || glKey === 'lost') return; glKey = key;
-  if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
+// refining is done in strips of rows, about 10 ms of them a frame, so nothing stalls; until a pass is done the last whole
+// web, kept in webKept, is what shows (webSrc)
+const webKept = document.createElement('canvas');
+let webSrc = glc, webDepth = 0, stillAt = 0, fineY = 0, fineRows = 16, webArgs = null;
+let deep = { gen: -1, d: 0 };                        // the deepest web drawn of this table: the regions are cut as finely
+const cellDepth = () => moving() || deep.gen !== gen ? depth() : Math.max(depth(), deep.d);
+const webKey = (w, h, q) => [gen, depth(), S.model, w, h, q, cx0, cy0, D].join();
+const keepWeb = () => { const { w, h } = webArgs; if (webKept.width !== w || webKept.height !== h) { webKept.width = w; webKept.height = h; }
+  const c = webKept.getContext('2d'); c.clearRect(0, 0, w, h); c.drawImage(glc, 0, 0); };
+const px1 = new Uint8Array(4), glWait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1);   // until the GPU is done
+// the next strip at depth d; true when that was the last one
+function fineStrip(d, ms) {
+  const { w, h, q, H } = webArgs, t = performance.now(), n = Math.min(fineRows, h - fineY);
+  webRows(w, h, q, H, d, fineY, n); glWait(); fineY += n;
+  fineRows = Math.max(2, Math.min(h, Math.round(fineRows * Math.max(.25, Math.min(2, ms / Math.max(.5, performance.now() - t))))));
+  if (fineY < h) return false;
+  fineY = 0; webDepth = d; deep = { gen, d }; return true;
+}
+function gpuWeb(w, h, q, H, film) {
+  if (glKey === 'lost') return;
+  const key = webKey(w, h, q);
+  if (key !== glKey) { glKey = key; webArgs = { w, h, q, H };
+    if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
+    webDepth = depth(); webRows(w, h, q, H, webDepth, 0, h); webSrc = glc; fineY = 0; stillAt = performance.now(); return; }
+  if (film || moving() || performance.now() - stillAt < STILL) return;
+  const d = FINE.find(x => x > webDepth); if (!d) return;
+  if (fineY === 0) { keepWeb(); webSrc = webKept; }
+  if (fineStrip(d, 10)) webSrc = glc;
+}
+// a high res video's frame: the web of the table as it now is, at depth HIRES, for the draw(true) that follows
+async function hiresWeb() {
+  if (dirty) { setupTable(); dirty = false; }
+  if (glKey === 'lost' || !webArgs) return;
+  glKey = webKey(webArgs.w, webArgs.h, webArgs.q); webSrc = glc; fineY = 0;
+  while (!rec.stop && glKey !== 'lost' && !fineStrip(HIRES, 80)) await tick();
+}
+function webRows(w, h, q, H, steps, y, n) {
   const V = G.V, C = new Float32Array(30), L = new Float32Array(30);
   V.forEach((a, i) => { const s = Math.sqrt(1 - a[0] * a[0] - a[1] * a[1]), b = V[(i + 1) % V.length];
     C.set([a[0] / s, a[1] / s, 1 / s], 3 * i);
     const l = [a[1] - b[1], b[0] - a[0], a[0] * b[1] - a[1] * b[0]], n = Math.sqrt(l[0] * l[0] + l[1] * l[1] - l[2] * l[2]); L.set(l.map(x => x / n), 3 * i); });
-  gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-  gl.uniform1i(glU.uK, V.length); gl.uniform1i(glU.uSteps, depth() + 1); gl.uniform1i(glU.uModel, S.model === 'klein' ? 1 : 0);
+  gl.viewport(0, 0, w, h); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y, w, n);
+  gl.uniform1i(glU.uK, V.length); gl.uniform1i(glU.uSteps, steps + 1); gl.uniform1i(glU.uModel, S.model === 'klein' ? 1 : 0);
   gl.uniform3fv(glU.uC, C); gl.uniform3fv(glU.uL, L); gl.uniform2f(glU.uCenter, cx0 * q, (H - cy0) * q);
   gl.uniform1f(glU.uD, D * q); gl.uniform1f(glU.uHalf, .35 * q); gl.uniform3f(glU.uInk, 0x1f / 255, 0x7a / 255, 0x1f / 255);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -188,13 +225,13 @@ function gpuWeb(w, h, q, H) {
 
 // ---- state (the Manipulate's controls, plus the radius and the colored regions) ----
 const DEFAULT = { k: 5, r: .5,                        // earlier than the right-angled pentagon's stop, so play runs through it (user 2026-12-18)
-  model: 'poincare', speed: .25, from: 0.05, to: 3, pt: [0, -0.8], regions: [],
+  model: 'poincare', hi: false, speed: .25, from: 0.05, to: 3, pt: [0, -0.8], regions: [],
   // a click colors its region (no orbit kept: user 2026-12-18) in the next color, which is drawn at random near the family color (the last
   // one set on the view panel's picker) after each click (user 2026-12-18)
   fam: { h: .58, s: .5, v: .97, a: 1 }, next: { h: .58, s: .5, v: .97, a: 1 } };
 const S = JSON.parse(JSON.stringify(DEFAULT));
 const r3 = x => +x.toFixed(3);
-const snap = () => ({ k: S.k, r: +S.r.toFixed(5), model: S.model, speed: +S.speed.toPrecision(3), from: +S.from.toFixed(5), to: +S.to.toFixed(5),
+const snap = () => ({ k: S.k, r: +S.r.toFixed(5), model: S.model, hi: S.hi ? 1 : 0, speed: +S.speed.toPrecision(3), from: +S.from.toFixed(5), to: +S.to.toFixed(5),
   regions: S.regions.map(g => ({ pt: g.pt.map(x => +x.toFixed(6)), c: hsv(g.c), f: g.f ? 1 : 0 })),
   fam: hsv(S.fam), next: hsv(S.next), ...(S.tc ? { tc: hsv(S.tc) } : {}) });
 const hsv = c => ({ h: r3(c.h), s: r3(c.s), v: r3(c.v), a: r3(c.a ?? 1) });
@@ -208,6 +245,7 @@ function applyState(o) {
   S.k = Math.round(num(o.k, S.k, 3, 10)); S.r = num(o.r, S.r, RMIN, RMAX());
   for (const st of OB.stopsFor(S.k, RMIN, RMAX())) if (Math.abs(st.r - S.r) < 2e-5) S.r = st.r;   // a saved stop (5 decimals) is the stop exactly
   if (o.model === 'poincare' || o.model === 'klein') S.model = o.model;
+  if (o.hi !== undefined) S.hi = !!o.hi;
   S.speed = num(o.speed, S.speed, SPMIN, SPMAX); S.from = num(o.from, S.from, RMIN, 3); S.to = num(o.to, S.to, RMIN, 3);
   const isPt = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && Math.hypot(...p) < 1;
   const col = (c, d) => { c = c && typeof c === 'object' ? c : {}; return { h: num(c.h, d.h, 0, 1), s: num(c.s, d.s, 0, 1), v: num(c.v, d.v, 0, 1), a: num(c.a, d.a ?? 1, 0, 1) }; };
@@ -216,7 +254,7 @@ function applyState(o) {
   if (o.fam) S.fam = col(o.fam, S.fam); if (o.next) S.next = col(o.next, S.next);
   S.tc = o.tc ? col(o.tc, { h: .33, s: .6, v: .8, a: 1 }) : null;   // the table's own color, or none (the notebook's green)
   cgsUI.closePopMenu();
-  sides.set(S.k); models.set(S.model); syncControls(); syncColor(); dirty = true; buttons(); remember();
+  sides.set(S.k); models.set(S.model); syncControls(); syncColor(); recButton(); dirty = true; buttons(); remember();
 }
 
 // ---- the math is in billiards.js ----
@@ -269,11 +307,17 @@ const css = c => `rgba(${hsv2rgb(c.h, c.s, c.v).map(x => Math.round(x * 255))},$
 const cellCache = new WeakMap();
 const moving = () => playing || sliding;
 function cellsOf(g) {
-  const key = gen + '|' + moving(); let e = cellCache.get(g);
-  if (!e || e.key !== key) cellCache.set(g, e = { key, cells: OB.images(G, g.pt, depth() + 1, moving() ? RCAP_MOVING : RCAP, moving() ? 8 : 120) });
-  return e.cells;
+  const key = gen + '|' + moving(), d = cellDepth(), e = cellCache.get(g), old = e && e.key === key ? e : null;
+  if (old && (old.d >= d || cellBudget <= 0)) return old.cells;   // as the web is refined the cells are too, a few regions a frame
+  const t = performance.now(), at = (d, ms) => OB.images(G, g.pt, d + 1, moving() ? RCAP_MOVING : RCAP, ms);
+  let cells = at(d, moving() ? 8 : 120);
+  if (d > depth() && (cells.cut || !cells.length)) cells = old ? old.cells : at(depth(), 120);   // too slow so deep: not refined, rather than images missing
+  cellCache.set(g, { key, d, cells }); cellBudget -= performance.now() - t;
+  return cells;
 }
+let cellBudget = 0;                                  // ms left this frame for refining regions
 function draw(film = false) {
+  cellBudget = 12;
   const dpr = devicePixelRatio || 1, W = stage.clientWidth, H = stage.clientHeight;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
@@ -291,25 +335,27 @@ function draw(film = false) {
   // After a click, not until the mouse is in another region: otherwise a region just cleared is painted again at once (user 2026-12-18)
   const kp = S.model === 'klein' ? S.pt : poinc2klein(S.pt);
   if (hoverHold && !OB.inCell(hoverHold, kp)) hoverHold = null;
-  if (showOrbit && !film && !hoverHold && !optDown) { const ok = gen + '|' + kp;
-    if (ok !== orbitKey) { orbitKey = ok; orbitCells = OB.forwardCells(G, kp, depth() + 1, RCAP, moving() ? 8 : 40); }
+  if (showOrbit && !film && !hoverHold && !optDown) { const ok = gen + '|' + kp + '|' + cellDepth();
+    if (ok !== orbitKey) { orbitKey = ok; orbitCells = OB.forwardCells(G, kp, cellDepth() + 1, RCAP, moving() ? 8 : 40); }
     if (orbitCells.length) { ctx.fillStyle = css({ ...S.next, a: 1 }); ctx.beginPath(); orbitCells.forEach(cellPath); ctx.fill(); } }
   else if (orbitCells.length) { orbitCells = []; orbitKey = ''; }
   // web: from the GPU (at screen-pixel size while the radius moves), or the CPU's segments
-  if (gl) { const q = moving() ? Math.min(dpr, 1) : dpr; gpuWeb(Math.round(W * q), Math.round(H * q), q, H); ctx.drawImage(glc, 0, 0, W, H); }
+  if (gl) { const q = moving() ? Math.min(dpr, 1) : dpr; gpuWeb(Math.round(W * q), Math.round(H * q), q, H, film); ctx.drawImage(webSrc, 0, 0, W, H); }
   else { ctx.lineWidth = .7; ctx.strokeStyle = '#1f7a1f'; ctx.beginPath(); for (const [a, b] of web) geo(a, b); ctx.stroke(); }
   // table green; cone lines blue (backward) and red (forward)
   const V = G.V;
   ctx.beginPath(); ctx.moveTo(...toScr(disp(V[0]))); V.forEach((v, i) => geo(v, V[(i + 1) % V.length], false)); ctx.closePath();
   ctx.fillStyle = S.tc ? css(S.tc) : 'rgba(0,200,0,.5)'; ctx.fill();   // the table: colored as a region is (user 2026-12-18), else green
   ctx.lineWidth = 1; ctx.strokeStyle = '#000'; ctx.stroke();
-  if (optDown && !film) {   // the cone lines only while Option (Alt) is held
+  if (optDown && shiftDown && !film) {   // the cone lines only while Shift and Option (Alt) are held (user 2026-12-19)
+    ctx.lineWidth = 2.5;
     ctx.strokeStyle = '#2742d6'; ctx.beginPath(); for (const [a, b] of G.fwdSing) geo(a, b); ctx.stroke();
-    ctx.strokeStyle = '#d62727'; ctx.beginPath(); for (const [a, b] of G.bwdSing) geo(a, b); ctx.stroke(); }
+    ctx.strokeStyle = '#d62727'; ctx.beginPath(); for (const [a, b] of G.bwdSing) geo(a, b); ctx.stroke(); ctx.lineWidth = 1; }
   ctx.strokeStyle = '#999'; ctx.beginPath(); ctx.arc(cx0, cy0, D, 0, 7); ctx.stroke();
   // Option held: the orbit of the point under the mouse itself, as dots, in place of its regions (user 2026-12-19)
-  if (showOrbit && optDown && !film) { const pk = gen + '|' + kp;
-    if (pk !== ptsKey) { ptsKey = pk; orbitPts = OB.orbit(G, kp, OCAP); }
+  if (showOrbit && optDown && !film) { const pk = gen + '|' + kp + '|' + cellDepth();
+    if (pk !== ptsKey) { ptsKey = pk; const h = OB.cell(G, kp, cellDepth() + 1);   // up to its period: one dot per region (user 2026-12-19)
+      orbitPts = OB.orbit(G, kp, OCAP, 1, h.length && OB.inCell(h, kp) ? h : null); }
     dots(orbitPts, ...dotShades(kp)); }
   else if (orbitPts.length) { orbitPts = []; ptsKey = ''; }
 }
@@ -338,7 +384,7 @@ function dots(orbit, shade, ring = null) {
 // middle of their regions in that step's table (billiards.js track), so the regions move steadily and no wall jumps a point
 function moveRadius(r1) {
   const r0 = S.r; if (r1 === r0) return;
-  if (S.regions.length) { const n = Math.min(300, Math.ceil(Math.abs(r1 - r0) / .01)), steps = depth() + 1;
+  if (S.regions.length) { const n = Math.min(300, Math.ceil(Math.abs(r1 - r0) / .01)), steps = (rec && rec.hi ? HIRES : depth()) + 1;
     for (let j = 1; j <= n; j++) { const T = OB.table(S.k, r0 + (r1 - r0) * j / n); for (const g of S.regions) g.pt = OB.track(T, g.pt, steps); } }
   S.r = r1; dirty = true;
 }
@@ -414,10 +460,10 @@ requestAnimationFrame(t => { last = t; step(t); });
 
 // ---- the view: a click turns a region (and all its images) on or off; press and hold opens its color;
 //      a drag moves the starting point (the Manipulate's Locator) ----
-let press = null, optDown = false;
-addEventListener('keydown', e => { if (e.key === 'Alt') optDown = true; });
-addEventListener('keyup', e => { if (e.key === 'Alt') optDown = false; });
-addEventListener('blur', () => { optDown = false; });
+let press = null, optDown = false, shiftDown = false;
+addEventListener('keydown', e => { if (e.key === 'Alt') optDown = true; shiftDown = e.shiftKey; });
+addEventListener('keyup', e => { if (e.key === 'Alt') optDown = false; shiftDown = e.shiftKey; });
+addEventListener('blur', () => { optDown = shiftDown = false; });
 // the orbit shows only while the mouse is over the disk (on a touch screen, while a finger is down on it)
 let showOrbit = false;
 cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') showOrbit = false; });
@@ -440,7 +486,7 @@ cv.addEventListener('pointermove', e => { showOrbit = (e.pointerType !== 'mouse'
 cv.addEventListener('pointerup', e => { if (!press) return; const moved = press.moved; press = null; stage.classList.remove('cgs-dragging');
   if (!moved && tableAt(e)) { if (S.tc) S.tc = null; else { S.tc = { ...S.next }; rollNext(); } commit(); return; }
   if (!moved) { const k = kleinAt(e); if (!k) return; const g = regionAt(k); if (g) S.regions.splice(S.regions.indexOf(g), 1); else addRegion(k);
-    const h = OB.cell(G, k, depth() + 1); hoverHold = h.length && OB.inCell(h, k) ? h : null; }
+    const h = OB.cell(G, k, cellDepth() + 1); hoverHold = h.length && OB.inCell(h, k) ? h : null; }
   commit(); });
 cv.addEventListener('wheel', e => { e.preventDefault(); const b = cv.getBoundingClientRect();
   zoomAt(e.clientX - b.left, e.clientY - b.top, Math.exp(-e.deltaY * (e.deltaMode ? 40 : 1) * (e.ctrlKey ? .01 : .002))); }, { passive: false });
@@ -469,8 +515,8 @@ cgsUI.popOn(cv, e => { if (tableAt(e)) { if (!S.tc) { S.tc = { ...S.next }; roll
 
 // ---- choices ----
 const P = '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">';
-// the number of sides: the kit's dial key, the dot going round a circle with a stop for each of 3 to 10 (user 2026-12-18)
-const sides = cgsUI.dialKey({ el: '#cp', name: 'Number of sides', values: [3, 4, 5, 6, 7, 8, 9, 10], value: S.k,
+// the number of sides: the kit's dial key, the dot going round a circle with a stop for each of 3 to 10, the polygon inside (user 2026-12-18, 12-19)
+const sides = cgsUI.dialKey({ el: '#cp', name: 'Number of sides', values: [3, 4, 5, 6, 7, 8, 9, 10], value: S.k, polygon: true,
   onInput: k => { stopPlay(); S.k = k; S.r = Math.min(S.r, RMAX()); dirty = true; syncControls(); commit(); } });
 const PDISK = P + '<circle cx="20" cy="20" r="14"/><path d="M6.7 15.6A24.2 24.2 0 0 1 22.8 33.7"/></svg>';
 const models = cgsUI.choices({ el: '#models', value: S.model, cols: 4, onPick: m => { S.model = m; commit(); }, items: [
@@ -492,7 +538,7 @@ function buttons() {
 const toggleGo = () => { if (playing) stopPlay(); else { playing = true; holdUntil = 0; if (S.r > keyHi() || S.r < keyLo()) S.r = keyLo(); if (S.r >= keyHi()) pdir = -1; if (S.r <= keyLo()) pdir = 1; buttons(); } };
 for (const b of gos) b.onclick = () => { toggleGo(); b.blur(); };
 // reverse: turns the animation round where it is (or sets which way it starts)
-const revIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4"/><path d="M20 16H5M9 12l-4 4 4 4"/></svg>';
+const revIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6v12M21.5 6v12"/><path d="M5.5 12h13M9 8.5L5.5 12 9 15.5M15 8.5l3.5 3.5-3.5 3.5"/></svg>';
 const revs = [...document.querySelectorAll('.ob-rev')];
 const revTip = () => { for (const b of revs) b.dataset.tip = `Reverse the animation (now ${pdir > 0 ? 'growing' : 'shrinking'})`; };
 for (const b of revs) { b.innerHTML = revIcon; b.onclick = () => { pdir = -pdir; holdUntil = 0; revTip(); b.blur(); }; b.addEventListener('pointerenter', revTip); }
@@ -514,7 +560,7 @@ function recRadii() {
 }
 async function renderVideo() {
   const rs = recRadii(), r0 = S.r, dpr = devicePixelRatio || 1, pts0 = S.regions.map(g => g.pt);   // the film moves the points; put back after
-  rec = { stop: false, i: 0, n: rs.length }; recButton();
+  rec = { stop: false, i: 0, n: rs.length, hi: S.hi && !!gl }; recButton();
   try {
     draw(true);                                       // sets the disk's place on screen
     const side = Math.min(1080, 2 * Math.floor(D0 * dpr)), rc = document.createElement('canvas'); rc.width = rc.height = side;
@@ -525,11 +571,11 @@ async function renderVideo() {
     if (!(await VideoEncoder.isConfigSupported(cfg)).supported) cfg.codec = 'avc1.4d0034';
     enc.configure(cfg);
     for (let i = 0; i < rs.length && !rec.stop && !err; i++) {
-      moveRadius(rs[i]); draw(true);
+      moveRadius(rs[i]); if (rec.hi) await hiresWeb(); draw(true);
       rx.fillStyle = '#8a8d94'; rx.fillRect(0, 0, side, side); rx.drawImage(cv, sx, sy, sw, sw, 0, 0, side, side);
       const fr = new VideoFrame(rc, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
       enc.encode(fr, { keyFrame: i % (FPS * 5) === 0 }); fr.close();
-      rec.i = i + 1; if (i % 15 === 0) recButton();
+      rec.i = i + 1; if (rec.hi || i % 15 === 0) recButton();
       while (enc.encodeQueueSize > 6) await tick();
       await tick();
     }
@@ -537,9 +583,12 @@ async function renderVideo() {
     return new Blob([muxer.target.buffer], { type: 'video/mp4' });
   } finally { rec = null; S.regions.forEach((g, i) => { if (pts0[i]) g.pt = pts0[i]; }); S.r = r0; rIn.value = r0; dirty = true; readout(); recButton(); }
 }
-function recButton() { const b = $('rec');
+function recButton() { const b = $('rec'), hb = $('hires');
+  hb.hidden = !gl; hb.disabled = !!rec; hb.classList.toggle('on', S.hi); hb.setAttribute('aria-pressed', S.hi);
+  hb.dataset.tip = `High res video: ${S.hi ? 'on' : 'off'} (a web of depth ${HIRES} instead of 400, slower to make)`;
   b.innerHTML = rec ? cgsUI.icons.stop : recIcon; b.classList.toggle('on', !!rec);
   b.dataset.tip = rec ? `Recording, ${Math.floor(100 * rec.i / rec.n)}% (press to end here and save)` : `Record the animation as a video from the start key to the stop key, made off screen (about ${Math.ceil(recRadii().length / FPS)} s of video)`; }
+$('hires').onclick = () => { S.hi = !S.hi; recButton(); commit(); $('hires').blur(); };
 $('rec').onclick = async () => { $('rec').blur();
   if (rec) { rec.stop = true; return; }
   if (!window.VideoEncoder) return cgsUI.toast('This browser cannot record video');

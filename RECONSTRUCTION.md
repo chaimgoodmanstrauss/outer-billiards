@@ -117,7 +117,7 @@ the user asked for: an animated slider for the radius of the regular polygon tha
 
 ## Later additions (2026-12-13)
 
-- **Cone lines** (red and blue) show only while Option (Alt) is held.
+- **Cone lines** (red and blue, 2.5 px) show only while Shift and Option (Alt) are both held.
 - **Start and stop keys** (S.from, S.to; saved, clamped to the polygon's range when used): the animation goes back and
   forth between them. Dragged along the slider, they snap to stops within 6 px.
 - **Record** (File panel): asks for a file name, then draws the animation from the start key to the stop key once,
@@ -133,6 +133,23 @@ the user asked for: an animated slider for the radius of the regular polygon tha
 
 - Mouse over the disk: the orbit of the **region** under it is filled in the selected color, up to its period.
 - With Option (Alt) held: the orbit of the **point** itself, as the dots described above, in place of the filled regions
-  (with the cone lines). In a colored region the dots are black or white, whichever contrasts more with the fill, lightening
-  or darkening part of the way to it. The orbit is the point's own (until it closes up, or 20,000 points), so it can go
-  round inside each region as a ring.
+  (Shift-Option adds the cone lines). In a colored region the dots are black or white, whichever contrasts more with the fill, lightening
+  or darkening part of the way to it. It stops on coming back into the first region (or at 20,000 points): one dot
+  per region.
+
+## Web depth (user, 2026-12-19; replaces the depths given above)
+
+- 150 while the radius moves, 400 at once when it stops or the view is zoomed, then, after 250 ms of stillness, refined to
+  1000 and 2000 in strips of rows (about 10 ms a frame; the last whole web shows meanwhile). CPU fallback: 50.
+- **High res video**: a toggle in the File panel (`S.hi`, saved): the film's web is drawn at 5000 instead of 400. About 1 s a
+  frame on an M5 Mac. The film's pixel size is unchanged.
+- **Precision**: the shader puts the point back on the hyperboloid after every half-turn (`p.z = sqrt(1 + x² + y²)`). Against
+  the same web in double precision (7 sides, r = .5, depth 2000), false pixels went from 7.1% to 1.4%; at 5000, 2.2%.
+  10,000 steps in one draw came out blank (probably the GPU's time limit), hence the strips.
+- Colored regions and the hover orbit are cut as deep as the web shown, a few regions a frame (a region too slow to refine
+  keeps its depth-400 cells). Past step 400 `OB.cell` skips cuts that take off less than 1/5000 of the region's width.
+
+## Panel keys (user, 2026-12-19)
+
+- Sides: the kit's polygon dialer (`cgsUI.dialKey({ polygon: true })`), the picked polygon inside the circle.
+- The radius panel's key is the play glyph (`cgsUI.icons.go`); the reverse button is one left-right arrow with a stop bar past each tip.

@@ -88,13 +88,23 @@ function clipCell(poly, l) {
     if (Math.hypot(Q[0] - N[0], Q[1] - N[1]) > 1e-10) out.push([Q[0], Q[1], 0]); });
   return out.length > 1 ? out : [];
 }
+// Past step 400 a cut that takes off less than 1/5000 of the region's width is skipped: a round region gets a new corner
+// every step, all but invisible, and the work would grow as the square of the depth
+const EXACT = 400, SLIVER = 2e-4;
+const widthOf = poly => { let x0 = 1, x1 = -1, y0 = 1, y1 = -1; for (const [x, y] of poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  return Math.max(x1 - x0, y1 - y0); };
+function cutsOff(poly, l, w) { const e = -SLIVER * w * Math.hypot(l[0], l[1]);
+  for (const A of poly) if (A[2] || l[0] * A[0] + l[1] * A[1] + l[2] < e) return true; return false; }
 function cell(G, p, steps) {
+  let w = 0;
   const V = G.V, k = V.length; let poly = [[1, 0, 1], [0, 1, 1], [-1, 0, 1], [0, -1, 1]], M = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], q = p, j = 0;
   for (; j < steps && poly.length; j++) {
-    if (inside(G, q)) break; const w = which(G, q, 1); if (w.length !== 1) break; const i = w[0], a = V[i];
+    if (inside(G, q)) break; const on = which(G, q, 1); if (on.length !== 1) break; const i = on[0], a = V[i];
     for (const b of [V[(i + 1) % k], V[(i + k - 1) % k]]) {
       const l = [a[1] - b[1], b[0] - a[0], a[0] * b[1] - a[1] * b[0]];           // cross(q, a, b) >= 0, as a line
-      poly = clipCell(poly, [0, 1, 2].map(c => l[0] * M[0][c] + l[1] * M[1][c] + l[2] * M[2][c]));
+      const L = [0, 1, 2].map(c => l[0] * M[0][c] + l[1] * M[1][c] + l[2] * M[2][c]);
+      if (j >= EXACT) { w = w || widthOf(poly); if (!cutsOff(poly, L, w)) continue; w = 0; }
+      poly = clipCell(poly, L);
     }
     const R = G.mats[i]; M = R.map(row => [0, 1, 2].map(c => row[0] * M[0][c] + row[1] * M[1][c] + row[2] * M[2][c]));
     const s = Math.max(Math.abs(M[2][2]), 1); if (s > 1e6) M = M.map(row => row.map(x => x / s));   // only the lines' directions matter
@@ -139,7 +149,7 @@ function forwardCells(G, p, steps, cap, ms = 1e9) {
     poly = poly && i + 1 < h.depth ? poly.map(A => { const B = R(A); return [B[0], B[1], A[2]]; }) : null;
     q = R(q);
     if ((h && inCell(h, q)) || (Math.abs(q[0] - p[0]) < tol && Math.abs(q[1] - p[1]) < tol)) { out.closed = true; break; }
-    if ((i & 7) === 7 && Date.now() - t0 > ms) break; }
+    if ((i & 7) === 7 && Date.now() - t0 > ms) { out.cut = true; break; } }   // .cut: ran out of time
   return out; }
 // a region and all its images: the cells around p's forward orbit and, unless that closes up, its backward orbit
 // (up to cap points each way, and for at most ms milliseconds)
@@ -148,7 +158,7 @@ function images(G, p, steps, cap, ms = 1e9) {
   const b = orbit(G, p, cap, -1).slice(1);
   for (let i = 0; i < b.length; i++) { const q = b[i];
     if (q[0] * q[0] + q[1] * q[1] < 1 && !inside(G, q)) { const c = cell(G, q, steps); if (c.length) out.push(c); }
-    if ((i & 7) === 7 && Date.now() - t0 > ms) break; }
+    if ((i & 7) === 7 && Date.now() - t0 > ms) { out.cut = true; break; } }
   return out;
 }
 
