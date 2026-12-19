@@ -47,7 +47,7 @@
 <body class="cgs-app cgs-phonecanvas">
 
 <div class="cgs-stage" id="stage">
-  <canvas id="view" aria-label="Billiards table: the orbit of the point under the mouse is shown; click a region to color it and all its images, press and hold for its color"></canvas>
+  <canvas id="view" aria-label="Billiards table: the orbit of the region under the mouse is shown, or with Option held the orbit of the point; click a region to color it and all its images, press and hold for its color"></canvas>
   <div class="cgs-apptitle cgs-nolinks"><h1 class="cgs-big">Hyperbolic Outer Billiards</h1></div>
 </div>
 
@@ -118,6 +118,7 @@ const RMIN = 0.01, MAXSEG = 40000;
 // the radius slider ends a little past where the web empties out: beyond it every orbit soon runs off to infinity and the
 // web is only the cone lines (found by counting the web's segments against the radius, by sides)
 const RMAXK = { 3: .67, 4: 1, 5: 1.23, 6: 1.42, 7: 1.58, 8: 1.72, 9: 1.84, 10: 1.95 }, RMAX = () => RMAXK[S.k];
+const OCAP = 20000;                                  // a point's orbit runs until it closes up or this many points
 const RCAP = 1500, RCAP_MOVING = 150;                // images of a region, each way (fewer while the radius moves)
 
 // ---- the web on the GPU: every pixel follows its own orbit and keeps its distance to the nearest singular line ----
@@ -227,7 +228,7 @@ const inside = p => OB.inside(G, p);
 const buildWeb = () => OB.web(G, depth(), MAXSEG);
 
 // ---- drawing ----
-let dirty = true, web = [], orbitCells = [], orbitKey = '', hoverHold = null;
+let dirty = true, web = [], orbitCells = [], orbitKey = '', orbitPts = [], ptsKey = '', hoverHold = null;
 let cx0 = 0, cy0 = 0, D = 1;                        // disk center and radius in css px
 let D0 = 1, mx0 = 0, my0 = 0;                       // the unzoomed disk's radius, and the middle of the view
 // zoom: wheel / trackpad pinch about the pointer, two-finger pinch on touch; 1 = the whole disk (not saved)
@@ -285,12 +286,12 @@ function draw(film = false) {
   // colored regions, under the web
   for (const g of S.regions) { if (!g.f) continue; const cells = cellsOf(g); if (!cells.length) continue; ctx.fillStyle = css(g.c); ctx.beginPath(); cells.forEach(cellPath); ctx.fill(); }
   // the orbit: only of the point under the mouse (or finger), only while it is over the disk, never kept or drawn otherwise
-  // (user 2026-12-18). No dots: every region its points lie in is colored in the selected color (the picker's, which a click
+  // (user 2026-12-18). No dots (but with Option held: below): every region its points lie in is colored in the selected color (the picker's, which a click
   // would give), all alike, no fading (user 2026-12-18). Under the web.
   // After a click, not until the mouse is in another region: otherwise a region just cleared is painted again at once (user 2026-12-18)
   const kp = S.model === 'klein' ? S.pt : poinc2klein(S.pt);
   if (hoverHold && !OB.inCell(hoverHold, kp)) hoverHold = null;
-  if (showOrbit && !film && !hoverHold) { const ok = gen + '|' + kp;
+  if (showOrbit && !film && !hoverHold && !optDown) { const ok = gen + '|' + kp;
     if (ok !== orbitKey) { orbitKey = ok; orbitCells = OB.forwardCells(G, kp, depth() + 1, RCAP, moving() ? 8 : 40); }
     if (orbitCells.length) { ctx.fillStyle = css({ ...S.next, a: 1 }); ctx.beginPath(); orbitCells.forEach(cellPath); ctx.fill(); } }
   else if (orbitCells.length) { orbitCells = []; orbitKey = ''; }
@@ -306,8 +307,33 @@ function draw(film = false) {
     ctx.strokeStyle = '#2742d6'; ctx.beginPath(); for (const [a, b] of G.fwdSing) geo(a, b); ctx.stroke();
     ctx.strokeStyle = '#d62727'; ctx.beginPath(); for (const [a, b] of G.bwdSing) geo(a, b); ctx.stroke(); }
   ctx.strokeStyle = '#999'; ctx.beginPath(); ctx.arc(cx0, cy0, D, 0, 7); ctx.stroke();
+  // Option held: the orbit of the point under the mouse itself, as dots, in place of its regions (user 2026-12-19)
+  if (showOrbit && optDown && !film) { const pk = gen + '|' + kp;
+    if (pk !== ptsKey) { ptsKey = pk; orbitPts = OB.orbit(G, kp, OCAP); }
+    dots(orbitPts, ...dotShades(kp)); }
+  else if (orbitPts.length) { orbitPts = []; ptsKey = ''; }
 }
-// the tracked points are never drawn: the only points ever drawn are the hover orbit's (user 2026-12-18)
+// the dots lighten step by step from black at the start, so a closed orbit's way back can be read off. In a colored region
+// (the whole orbit then lies in its images) they go from black or white, whichever stands out more from the fill, part of
+// the way to the fill, ringed thinly in the other, so they also show past the last image drawn
+function dotShades(kp) {
+  const g = S.regions.findLast(g => g.f && cellsOf(g).some(c => OB.inCell(c, kp)));
+  if (!g) return [b => { const v = Math.round(225 * b / 47); return `rgb(${v},${v},${v})`; }];
+  const a = g.c.a ?? 1, fill = hsv2rgb(g.c.h, g.c.s, g.c.v).map(x => a * x + 1 - a);   // over the white disk
+  const lin = x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4, lum = .2126 * lin(fill[0]) + .7152 * lin(fill[1]) + .0722 * lin(fill[2]);
+  const ink = lum > .179 ? 0 : 1;
+  return [b => `rgb(${fill.map(x => Math.round(255 * (ink + (x - ink) * .5 * b / 47)))})`, () => ink ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.6)'];
+}
+// small dots, finer where they crowd (by how many share an 8px square)
+function dots(orbit, shade, ring = null) {
+  const NB = 48, N = orbit.length, band = i => Math.min(NB - 1, Math.floor(i * NB / Math.max(1, N)));
+  const pts = orbit.map(p => toScr(disp(p))), cell = ([x, y]) => Math.floor(x / 8) * 8192 + Math.floor(y / 8), n = new Map();
+  for (const p of pts) { const c = cell(p); n.set(c, (n.get(c) || 0) + 1); }
+  for (let i = N - 1; i >= 0;) { const b = band(i); ctx.fillStyle = shade(b); ctx.beginPath();   // light first, so the early dark steps sit on top
+    for (; i >= 0 && band(i) === b; i--) { const p = pts[i], r = Math.max(.8, 3.4 / Math.sqrt(n.get(cell(p)))); ctx.moveTo(p[0] + r, p[1]); ctx.arc(p[0], p[1], r, 0, 7); }
+    if (ring) { ctx.lineWidth = 1; ctx.strokeStyle = ring(b); ctx.stroke(); } ctx.fill(); }
+}
+// the tracked points are never drawn: the only points ever drawn are the hover orbit's, with Option held (user 2026-12-18, 2026-12-19)
 // a new radius: the colored regions' points are carried along to it in steps of at most 0.01, each step moving them to the
 // middle of their regions in that step's table (billiards.js track), so the regions move steadily and no wall jumps a point
 function moveRadius(r1) {
@@ -534,7 +560,7 @@ $('save').onclick = async () => { $('save').blur(); tray.add({ ...snap(), saved:
 cgsUI.cpanels({ root: '#cp', key: SLUG + '-panels4', defaultOpen: ['radius'] });
 cgsUI.fullscreen();
 cgsUI.copyState({ name: 'Hyperbolic Outer Billiards', slug: SLUG, collect: snap });
-window.outerBilliards = { collectState: snap, applyState, web: () => web.length, gpu: () => !!gl, orbit: () => orbitCells.length, cells: () => S.regions.map(cellsOf), scr: p => toScr(disp(p)), renderVideo };
+window.outerBilliards = { collectState: snap, applyState, web: () => web.length, gpu: () => !!gl, orbit: () => orbitCells.length, orbitPts: () => orbitPts.length, cells: () => S.regions.map(cellsOf), scr: p => toScr(disp(p)), renderVideo };
 syncControls(); syncColor();
 try { const s = JSON.parse(localStorage.getItem(SLUG + '-state')); if (s) applyState(s); } catch {}
 buttons(); recButton(); commit();

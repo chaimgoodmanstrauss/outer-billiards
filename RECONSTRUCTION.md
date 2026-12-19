@@ -128,3 +128,11 @@ the user asked for: an animated slider for the radius of the regular polygon tha
   zoomed view records zoomed. The whole video is held in memory until it is saved.
 - **Zoom**: wheel or trackpad pinch about the pointer, two-finger pinch (and pan) on touch; 1× to 2000×, the disk kept
   covering the middle of the view; not saved.
+
+## Hover (user, 2026-12-19; replaces what "The orbit" above says about when it shows)
+
+- Mouse over the disk: the orbit of the **region** under it is filled in the selected color, up to its period.
+- With Option (Alt) held: the orbit of the **point** itself, as the dots described above, in place of the filled regions
+  (with the cone lines). In a colored region the dots are black or white, whichever contrasts more with the fill, lightening
+  or darkening part of the way to it. The orbit is the point's own (until it closes up, or 20,000 points), so it can go
+  round inside each region as a ring.
