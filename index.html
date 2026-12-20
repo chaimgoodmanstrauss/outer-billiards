@@ -14,6 +14,8 @@
 <meta property="og:image:alt" content="Hyperbolic Outer Billiards">
 <meta name="twitter:card" content="summary">
 <meta name="description" content="Outer billiards around a regular polygon in the hyperbolic plane; slide or animate its radius, pausing where the angles are π/n: a web port of the 2013 Mathematica demo.">
+<link rel="apple-touch-icon" sizes="180x180" href="https://chaimgoodmanstrauss.com/icons/touch/outer-billiards-180.png?v=4062be70">
+<link rel="icon" sizes="192x192" href="https://chaimgoodmanstrauss.com/icons/touch/outer-billiards-192.png?v=4062be70">
 <!-- og:end -->
 <link rel="stylesheet" href="https://chaimgoodmanstrauss.com/cgs-ui.css?v=2026121902">
 <script src="https://chaimgoodmanstrauss.com/cgs-ui.js?v=2026121902"></script>
@@ -607,6 +609,10 @@ $('save').onclick = async () => { $('save').blur(); tray.add({ ...snap(), saved:
 
 // ---- standards: collapsible panels, full screen, copy state, remembered state ----
 cgsUI.cpanels({ root: '#cp', key: SLUG + '-panels4', defaultOpen: ['radius'] });
+// on a small screen (the kit's breakpoint), opening the play panel starts the animation (user 2026-12-19)
+const playPanel = document.querySelector('#cp [data-key="radius"]');
+playPanel.querySelector('.cgs-ptog').addEventListener('click', () => {   // runs after the kit's own click has opened or folded it
+  if (matchMedia('(max-width: 700px)').matches && !playPanel.classList.contains('collapsed') && !playing && !rec) toggleGo(); });
 cgsUI.fullscreen();
 cgsUI.copyState({ name: 'Hyperbolic Outer Billiards', slug: SLUG, collect: snap });
 window.outerBilliards = { collectState: snap, applyState, web: () => web.length, gpu: () => !!gl, orbit: () => orbitCells.length, orbitPts: () => orbitPts.length, cells: () => S.regions.map(cellsOf), scr: p => toScr(disp(p)), renderVideo };
