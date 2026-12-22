@@ -77,6 +77,46 @@ the user asked for: an animated slider for the radius of the regular polygon tha
   r_n = arccosh(cot(π/k) / tan(π/2n)), for every n with π/n < (k−2)π/k. Stops show as ticks under the slider, a drag
   within 6 px of one snaps to it. No text on the panel: the slider's hover tip gives the radius and "interior angle
   π/n" (π/x.xx off a stop). A saved radius within 2e-5 of a stop is that stop exactly (saved states keep 5 decimals).
+- **Tiling stops, and where the slider ends** (user 2026-12-22): as well as the π/n stops there are stops where the k-gon
+  and some q-gon tile k.q.k.q: a vertex sits at the right angle of the Wythoff triangle (2, k, q), the k-gon's center at
+  its π/k corner, half the k-gon's angle and half the q-gon's to either side of the altitude through that vertex, so
+  cosh r = cos(π/q) / sin(π/k). They pile up at q = ∞ (k.∞.k.∞, cosh r = 1 / sin(π/k)): kept for q = 3, 4, … only
+  while 0.01 apart from each other and from the q = ∞ stop, which is always there. Same ticks; the hover tip adds
+  "tiles k.q.k.q". A drag snaps to the nearest stop within 6 px (was the first in reach). The slider was first made to
+  run further (to 1.7 for 5 sides), then cut off at the k.∞.k.∞ stop ("cut the slider off at about this point"): the
+  caps are now 3: .549, 4: .881, 5: 1.124, 6: 1.317, 7: 1.477, 8: 1.615, 9: 1.735, 10: 1.843, and replace the ones above.
+- **Tracking colored regions** (user 2026-12-22: "I don't think it is tracking regions correctly"): the glide to the
+  middle of the region lost about 15% of regions over a sweep (small ones, whose walls move further in a step than they
+  are wide). Now (`OB.carry`) a periodic region is known by its word, the vertices its orbit turns about until it is back
+  in itself; its middle is the fixed point of those half-turns, and at the new radius the same word's fixed point is the
+  same region if its orbit there still spells the word. The word is kept from the first move on (not saved; dropped when
+  the number of sides changes). At a stop the way back can be
+  no motion at all; then the middle comes from the tables 1e-4 to either side.
+- **Dropping regions** (user 2026-12-22, same day: "still not correct. It was better before. When a region is too small
+  to be confident that it should be tracked, then just drop it. And when colors reach the edge or become difficult to
+  track there, drop them as well"): a colored region is removed (not hidden; undo brings it back) when, as the radius
+  moves, no region spells its word any more; it is under 3 px wide (unzoomed, Klein); its point is at the edge (Poincaré
+  radius over about .98); or it is not periodic and either its orbit doesn't run off to infinity (no telling it from its
+  neighbours) or a wall passes over it (the vertices its orbit turns about change). Non-periodic regions that run off
+  glide as before. The word is read as deep as the web was drawn when the move began. A film puts the regions back after.
+- **Green blobs at k.∞.k.∞** (user 2026-12-22): there a point in an apeirogon never comes back, it marches out along a
+  horocycle, and the GPU's single precision turned its orbit to noise, drawn as web. The shader now stops a pixel's orbit
+  once the rounding, added up as a random walk (2e-7 · p.z a step), is half a pixel where it began.
+- **Web lines panel** (user 2026-12-22: "a new panel with ? as the icon for now ... we'll try some things out"; then
+  "remove the solid web -- make that the panel icon, and make the others off/on switches working independently"): its
+  key is a piece of solid web (three ranks of arches). Four switches in a choices well, each lit or not by itself, saved
+  with the state (`wf`, `wh`, `wt`, `auto`): deeper (further back) lines **lighter**, **by hue** (red through green to
+  violet), **thinner**; and **autocolor**. Depth is the step of the pixel's orbit at which its nearest line was met, on a
+  log scale (1 at step 2000); done in the shader, so the CPU fallback (no WebGL2) ignores the first three.
+- **Autocolor** (user 2026-12-22: "colors all regions by orbit above some reasonable threshold (for these can pop up some
+  little sliders on their own ui standard pop up subpanels)"): every periodic region at least `autoMin` px wide (default 12,
+  4 to 80; unzoomed, Klein) is filled, with all its images, one color to an orbit: the hue is a hash of the orbit's word
+  up to turning the table, so orbits that are turns of one another match and a color stays as the radius moves. Regions
+  that are not periodic stay white. Resting on the switch or holding it pops up (kit `popOn`) a slider for the smallest
+  size. Found a few ms a frame on finer and finer grids, under the user's own colored regions. "Have this function during
+  animation -- but it may need to be coarser on screen animation, higher for save (see web-depth)": while the radius
+  moves on screen, regions twice as wide, grids to 48, 8 ms a frame, orbits already found carried over by their words;
+  at rest the full search; for a saved video every frame is searched to the end (up to 2.5 s, 8 s high res).
 - **Animation** (stop/go beside the radius slider and in the File panel, Space): the radius sweeps up and down at the speed set by the speed slider under the radius slider (log scale, 0.001 to 0.5 per second, default 0.25; saved with the state) and holds 0.9 s
   at each stop.
 - Leopard layout from Dummy Display: title over the view, panels Polygon (sides 3–10 as beads, with the current polygon drawn to their left; radius slider with a radius glyph, start and stop keys (brackets) above it and stop ticks under it; go button beside the speed slider), Model (Poincaré / Klein), File (save PNG with state, load, undo, redo, erase the colours, stop/go, record,

@@ -17,9 +17,9 @@
 <link rel="apple-touch-icon" sizes="180x180" href="https://chaimgoodmanstrauss.com/icons/touch/outer-billiards-180.png?v=4062be70">
 <link rel="icon" sizes="192x192" href="https://chaimgoodmanstrauss.com/icons/touch/outer-billiards-192.png?v=4062be70">
 <!-- og:end -->
-<link rel="stylesheet" href="https://chaimgoodmanstrauss.com/cgs-ui.css?v=2026121902">
-<script src="https://chaimgoodmanstrauss.com/cgs-ui.js?v=2026121902"></script>
-<script src="billiards.js?v=202612190900"></script>
+<link rel="stylesheet" href="https://chaimgoodmanstrauss.com/cgs-ui.css?v=2026122103">
+<script src="https://chaimgoodmanstrauss.com/cgs-ui.js?v=2026122103"></script>
+<script src="billiards.js?v=202612222200"></script>
 <script src="lib/mp4-muxer.js?v=5.2.1"></script>
 <style>
   /* app-only: the view (the notebook's gray background) and the sliders. Every other control comes from cgs-ui.css. */
@@ -30,7 +30,8 @@
   .ob-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
   .ob-row .ob-slider, .ob-radius .ob-slider, .ob-row #speed { flex: 1; min-width: 0; margin: 0; }
   .ob-row .cgs-ib { flex: none; }
-  /* stops (interior angle π/n) as ticks under the radius slider; 8px = half the native thumb */
+  .ob-autopop { width: 200px; padding: 6px 10px; }   /* the autocolor size slider, in the kit's pop-up */
+  /* stops (interior angle π/n, or the polygon tiles k.q.k.q with a q-gon) as ticks under the radius slider; 8px = half the native thumb */
   #ticks { position: relative; height: 12px; margin: 0 8px; }
   #ticks i { position: absolute; top: 0; width: 2px; height: 10px; margin-left: -1px; background: var(--cgs-text-muted); }
   /* start and stop keys of the animation and recording, over the radius slider: brackets, dragged along it */
@@ -89,6 +90,12 @@
       </div>
     </section>
 
+    <!-- web lines by depth (user 2026-12-22: a panel to try things out; its key a piece of solid web): three on/off switches, each by itself -->
+    <section class="cgs-plate cgs-cpanel" data-key="web" data-name="web lines">
+      <button type="button" class="cgs-ptog" data-tip="Web lines" aria-label="Web lines"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17.5a9 9 0 0 1 18 0"/><path d="M3 17.5a4.5 4.5 0 0 1 9 0a4.5 4.5 0 0 1 9 0"/><path d="M3 17.5a2.25 2.25 0 0 1 4.5 0a2.25 2.25 0 0 1 4.5 0a2.25 2.25 0 0 1 4.5 0a2.25 2.25 0 0 1 4.5 0"/></svg></button>
+      <div class="cgs-pbody"><div id="webopts" class="cgs-icons cgs-choices" style="--cgs-cols: 4"></div></div>
+    </section>
+
     <section class="cgs-plate cgs-cpanel" data-key="file" data-name="file">
       <button type="button" class="cgs-ptog" data-cgs-icon="save" data-tip="File" aria-label="File"></button>
       <div class="cgs-pbody">
@@ -118,9 +125,11 @@ const SLUG = 'outer-billiards';
 const cv = document.getElementById('view'), ctx = cv.getContext('2d'), stage = document.getElementById('stage');
 const $ = id => document.getElementById(id);
 const RMIN = 0.01, MAXSEG = 40000;
-// the radius slider ends a little past where the web empties out: beyond it every orbit soon runs off to infinity and the
-// web is only the cone lines (found by counting the web's segments against the radius, by sides)
-const RMAXK = { 3: .67, 4: 1, 5: 1.23, 6: 1.42, 7: 1.58, 8: 1.72, 9: 1.84, 10: 1.95 }, RMAX = () => RMAXK[S.k];
+// the radius slider ends where the web empties out, at the k.∞.k.∞ stop, cosh r = 1 / sin(π/k) (user 2026-12-22: "cut the
+// slider off at about this point", at that stop for 8 sides; 3: .549, 4: .881, 5: 1.124, 6: 1.317, 7: 1.477, 8: 1.615,
+// 9: 1.735, 10: 1.843). Beyond it every orbit soon runs off to infinity and the web is only the cone lines.
+const RMAXK = {}; for (let k = 3; k <= 10; k++) RMAXK[k] = Math.acosh(1 / Math.sin(Math.PI / k));
+const RMAX = () => RMAXK[S.k];
 const OCAP = 20000;                                  // a point's orbit runs until it comes back to its region or this many points
 const RCAP = 1500, RCAP_MOVING = 150;                // images of a region, each way (fewer while the radius moves)
 
@@ -128,8 +137,9 @@ const RCAP = 1500, RCAP_MOVING = 150;                // images of a region, each
 // (the CPU web of billiards.js is the fallback, and what ?cpu shows)
 const FRAG = `#version 300 es
 precision highp float;
-uniform int uK, uSteps, uModel; uniform vec3 uC[10], uL[10]; uniform vec2 uCenter; uniform float uD, uHalf; uniform vec3 uInk;
+uniform int uK, uSteps, uModel; uniform vec3 uC[10], uL[10]; uniform vec2 uCenter; uniform float uD, uHalf, uFade, uHue, uThin; uniform vec3 uInk;
 out vec4 o;
+const float NOISE = 2e-7;                           // a few float32 roundings, relative
 float md(vec3 a, vec3 b) { return a.x * b.x + a.y * b.y - a.z * b.z; }
 void main() {
   vec2 z = (gl_FragCoord.xy - uCenter) / uD; float r2 = dot(z, z);
@@ -139,19 +149,28 @@ void main() {
     u = (vec3(2., 0., 2. * z.x) + p * 2. * z.x) * w; v = (vec3(0., 2., 2. * z.y) + p * 2. * z.y) * w; }
   else { float w = inversesqrt(1. - r2); vec3 q = vec3(z, 1.); p = q * w;
     u = vec3(w, 0., 0.) + q * (z.x * w * w * w); v = vec3(0., w, 0.) + q * (z.y * w * w * w); }
-  float m = 1e9;
+  float m = 1e9, mt = 0., z0 = p.z, e2 = 0.;         // m: least distance (px) past a line's edge; mt: how deep that line is, 0 to 1
   for (int j = 0; j < 6000; j++) { if (j >= uSteps) break;
     int idx = -1; float sa = 0., sb = 0., prev = dot(uL[uK - 1], p);
     for (int i = 0; i < 10; i++) { if (i >= uK) break; float s = dot(uL[i], p); if (s >= 0. && prev < 0.) { idx = i; sa = s; sb = prev; } prev = s; }
     if (idx < 0) break;                              // in the table
     vec3 La = uL[idx], Lb = uL[(idx + uK - 1) % uK];
-    m = min(m, min(abs(sa) / length(vec2(dot(La, u), dot(La, v))), abs(sb) / length(vec2(dot(Lb, u), dot(Lb, v)))));
+    float t = min(1., log(1. + float(j)) / 7.6014), hw = uHalf * (1. - .8 * uThin * t);   // depth on a log scale, 1 at step 2000; deeper lines thinner
+    float e = min(abs(sa) / length(vec2(dot(La, u), dot(La, v))), abs(sb) / length(vec2(dot(Lb, u), dot(Lb, v)))) * uD - hw;
+    if (e < m) { m = e; mt = t; }
     vec3 C = uC[idx]; p = -p - 2. * md(p, C) * C; p.z = sqrt(1. + dot(p.xy, p.xy));   // back onto the hyperboloid: else rounding draws false lines at depth 1000+
     u = -u - 2. * md(u, C) * C; v = -v - 2. * md(v, C) * C;
     if (p.z > 1e6) break;                            // lost at infinity
+    // Each step's rounding moves the point about NOISE * p.z (hyperbolic length); the steps add up as a random walk. Once
+    // that is half a pixel where the orbit began, its lines would be noise: stop. (At k.∞.k.∞ a point in an apeirogon never
+    // comes back: it marches out along a horocycle, p.z growing as the square of the steps, and drew green blobs; user 2026-12-22)
+    e2 += p.z * p.z; if (e2 * NOISE * NOISE * uD * uD > .25 * z0 * z0) break;
   }
-  float px = m * uD, a = clamp(uHalf + .5 - px, 0., 1.) - clamp(.5 - uHalf - px, 0., 1.);
-  o = vec4(uInk * a, a);
+  float hw = uHalf * (1. - .8 * uThin * mt), px = m + hw, a = clamp(hw + .5 - px, 0., 1.) - clamp(.5 - hw - px, 0., 1.);
+  vec3 ink = uInk;                                   // deeper lines by hue: red, through green, to violet
+  if (uHue > 0.) ink = .75 * mix(vec3(1.), clamp(abs(fract(mt * .8 + vec3(0., 2. / 3., 1. / 3.)) * 6. - 3.) - 1., 0., 1.), .85);
+  a *= 1. - .8 * uFade * mt;                         // deeper lines lighter
+  o = vec4(ink * a, a);
 }`;
 const glc = document.createElement('canvas');
 let gl = null, glU = null, glKey = '';
@@ -166,7 +185,7 @@ function glInit() {
     gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
     gl.useProgram(pr); glU = {};
-    for (const n of ['uK', 'uSteps', 'uModel', 'uC', 'uL', 'uCenter', 'uD', 'uHalf', 'uInk']) glU[n] = gl.getUniformLocation(pr, n);
+    for (const n of ['uK', 'uSteps', 'uModel', 'uC', 'uL', 'uCenter', 'uD', 'uHalf', 'uInk', 'uFade', 'uHue', 'uThin']) glU[n] = gl.getUniformLocation(pr, n);
   } catch (e) { console.warn('Outer Billiards: no GPU web, drawing it on the CPU.', e); gl = null; }
   glKey = '';
 }
@@ -183,7 +202,7 @@ const webKept = document.createElement('canvas');
 let webSrc = glc, webDepth = 0, stillAt = 0, fineY = 0, fineRows = 16, webArgs = null;
 let deep = { gen: -1, d: 0 };                        // the deepest web drawn of this table: the regions are cut as finely
 const cellDepth = () => moving() || deep.gen !== gen ? depth() : Math.max(depth(), deep.d);
-const webKey = (w, h, q) => [gen, depth(), S.model, w, h, q, cx0, cy0, D].join();
+const webKey = (w, h, q) => [gen, depth(), S.model, w, h, q, cx0, cy0, D, +S.wf, +S.wh, +S.wt].join();
 const keepWeb = () => { const { w, h } = webArgs; if (webKept.width !== w || webKept.height !== h) { webKept.width = w; webKept.height = h; }
   const c = webKept.getContext('2d'); c.clearRect(0, 0, w, h); c.drawImage(glc, 0, 0); };
 const px1 = new Uint8Array(4), glWait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1);   // until the GPU is done
@@ -222,18 +241,20 @@ function webRows(w, h, q, H, steps, y, n) {
   gl.uniform1i(glU.uK, V.length); gl.uniform1i(glU.uSteps, steps + 1); gl.uniform1i(glU.uModel, S.model === 'klein' ? 1 : 0);
   gl.uniform3fv(glU.uC, C); gl.uniform3fv(glU.uL, L); gl.uniform2f(glU.uCenter, cx0 * q, (H - cy0) * q);
   gl.uniform1f(glU.uD, D * q); gl.uniform1f(glU.uHalf, .35 * q); gl.uniform3f(glU.uInk, 0x1f / 255, 0x7a / 255, 0x1f / 255);
+  gl.uniform1f(glU.uFade, +S.wf); gl.uniform1f(glU.uHue, +S.wh); gl.uniform1f(glU.uThin, +S.wt);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
 // ---- state (the Manipulate's controls, plus the radius and the colored regions) ----
 const DEFAULT = { k: 5, r: .5,                        // earlier than the right-angled pentagon's stop, so play runs through it (user 2026-12-18)
-  model: 'poincare', hi: false, speed: .25, from: 0.05, to: 3, pt: [0, -0.8], regions: [],
+  model: 'poincare', hi: false, wf: false, wh: false, wt: false, auto: false, autoMin: 12,   // web lines by depth: lighter, by hue, thinner
+  speed: .25, from: 0.05, to: 3, pt: [0, -0.8], regions: [],
   // a click colors its region (no orbit kept: user 2026-12-18) in the next color, which is drawn at random near the family color (the last
   // one set on the view panel's picker) after each click (user 2026-12-18)
   fam: { h: .58, s: .5, v: .97, a: 1 }, next: { h: .58, s: .5, v: .97, a: 1 } };
 const S = JSON.parse(JSON.stringify(DEFAULT));
 const r3 = x => +x.toFixed(3);
-const snap = () => ({ k: S.k, r: +S.r.toFixed(5), model: S.model, hi: S.hi ? 1 : 0, speed: +S.speed.toPrecision(3), from: +S.from.toFixed(5), to: +S.to.toFixed(5),
+const snap = () => ({ k: S.k, r: +S.r.toFixed(5), model: S.model, hi: S.hi ? 1 : 0, wf: +S.wf, wh: +S.wh, wt: +S.wt, auto: +S.auto, autoMin: +S.autoMin.toFixed(1), speed: +S.speed.toPrecision(3), from: +S.from.toFixed(5), to: +S.to.toFixed(5),
   regions: S.regions.map(g => ({ pt: g.pt.map(x => +x.toFixed(6)), c: hsv(g.c), f: g.f ? 1 : 0 })),
   fam: hsv(S.fam), next: hsv(S.next), ...(S.tc ? { tc: hsv(S.tc) } : {}) });
 const hsv = c => ({ h: r3(c.h), s: r3(c.s), v: r3(c.v), a: r3(c.a ?? 1) });
@@ -248,6 +269,8 @@ function applyState(o) {
   for (const st of OB.stopsFor(S.k, RMIN, RMAX())) if (Math.abs(st.r - S.r) < 2e-5) S.r = st.r;   // a saved stop (5 decimals) is the stop exactly
   if (o.model === 'poincare' || o.model === 'klein') S.model = o.model;
   if (o.hi !== undefined) S.hi = !!o.hi;
+  S.wf = !!o.wf; S.wh = !!o.wh; S.wt = !!o.wt;         // older states: plain web
+  S.auto = !!o.auto; S.autoMin = num(o.autoMin, S.autoMin, AMIN, AMAX);
   S.speed = num(o.speed, S.speed, SPMIN, SPMAX); S.from = num(o.from, S.from, RMIN, 3); S.to = num(o.to, S.to, RMIN, 3);
   const isPt = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && Math.hypot(...p) < 1;
   const col = (c, d) => { c = c && typeof c === 'object' ? c : {}; return { h: num(c.h, d.h, 0, 1), s: num(c.s, d.s, 0, 1), v: num(c.v, d.v, 0, 1), a: num(c.a, d.a ?? 1, 0, 1) }; };
@@ -256,7 +279,7 @@ function applyState(o) {
   if (o.fam) S.fam = col(o.fam, S.fam); if (o.next) S.next = col(o.next, S.next);
   S.tc = o.tc ? col(o.tc, { h: .33, s: .6, v: .8, a: 1 }) : null;   // the table's own color, or none (the notebook's green)
   cgsUI.closePopMenu();
-  sides.set(S.k); models.set(S.model); syncControls(); syncColor(); recButton(); dirty = true; buttons(); remember();
+  sides.set(S.k); models.set(S.model); syncWeb(); syncControls(); syncColor(); recButton(); dirty = true; buttons(); remember();
 }
 
 // ---- the math is in billiards.js ----
@@ -283,25 +306,26 @@ const toScr = ([x, y]) => [cx0 + D * x, cy0 - D * y];
 const toDisk = (X, Y) => [(X - cx0) / D, (cy0 - Y) / D];
 const disp = p => S.model === 'klein' ? p : klein2poinc(p);  // Klein point → display model
 // a geodesic piece from Klein a to Klein b, added to the current path
+let pen = ctx;                                       // what geo and cellPath draw on: the view, or autocolor's layer
 function geo(a, b, move = true) {
-  if (S.model === 'klein') { const A = toScr(a), B = toScr(b); if (move) ctx.moveTo(...A); ctx.lineTo(...B); return; }
+  if (S.model === 'klein') { const A = toScr(a), B = toScr(b); if (move) pen.moveTo(...A); pen.lineTo(...B); return; }
   const P = klein2poinc(a), Q = klein2poinc(b), cr = P[0] * Q[1] - P[1] * Q[0];
   const A = toScr(P), B = toScr(Q);
-  if (Math.abs(cr) < 1e-9) { if (move) ctx.moveTo(...A); ctx.lineTo(...B); return; }
+  if (Math.abs(cr) < 1e-9) { if (move) pen.moveTo(...A); pen.lineTo(...B); return; }
   // circle orthogonal to the unit circle through P and Q
   const e1 = (P[0] * P[0] + P[1] * P[1] + 1) / 2, e2 = (Q[0] * Q[0] + Q[1] * Q[1] + 1) / 2;
   const c = [(e1 * Q[1] - e2 * P[1]) / cr, (P[0] * e2 - Q[0] * e1) / cr], rad = Math.sqrt(c[0] * c[0] + c[1] * c[1] - 1);
-  if (rad * D > 1e6) { if (move) ctx.moveTo(...A); ctx.lineTo(...B); return; }
+  if (rad * D > 1e6) { if (move) pen.moveTo(...A); pen.lineTo(...B); return; }
   const C = toScr(c), a1 = Math.atan2(A[1] - C[1], A[0] - C[0]), a2 = Math.atan2(B[1] - C[1], B[0] - C[0]);
   let dl = a2 - a1; while (dl > Math.PI) dl -= 2 * Math.PI; while (dl < -Math.PI) dl += 2 * Math.PI;
-  if (move) ctx.moveTo(...A); ctx.arc(C[0], C[1], rad * D, a1, a2, dl < 0);
+  if (move) pen.moveTo(...A); pen.arc(C[0], C[1], rad * D, a1, a2, dl < 0);
 }
 // a region (billiards.js cell: counter-clockwise, some edges arcs of the circle at infinity), added to the current path
 function cellPath(c) {
-  ctx.moveTo(...toScr(disp(c[0])));
+  pen.moveTo(...toScr(disp(c[0])));
   c.forEach((A, i) => { const B = c[(i + 1) % c.length];
-    if (A[2]) ctx.arc(cx0, cy0, D, -Math.atan2(A[1], A[0]), -Math.atan2(B[1], B[0]), true); else geo(A, B, false); });
-  ctx.closePath();
+    if (A[2]) pen.arc(cx0, cy0, D, -Math.atan2(A[1], A[0]), -Math.atan2(B[1], B[0]), true); else geo(A, B, false); });
+  pen.closePath();
 }
 // the colored regions: each is a point (Klein) and a color; its cells (it and all its images) are worked out per table
 const hsv2rgb = (h, s, v) => { const f = n => { const k = (n + h * 6) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return [f(5), f(3), f(1)]; };
@@ -318,6 +342,53 @@ function cellsOf(g) {
   return cells;
 }
 let cellBudget = 0;                                  // ms left this frame for refining regions
+
+// ---- autocolor (user 2026-12-22): every periodic region at least S.autoMin px wide (unzoomed, Klein) is colored, with all
+// its images, a color to an orbit (OB.orbitName: the same for orbits that are turns of one another). Found a few ms a frame:
+// points of the disk are tried on finer and finer grids, skipping those already in a colored cell (a small mask, Klein);
+// when the table changes, the orbits already found are found again from their words first (OB.fixed), so colors stay
+// through the animation. Drawn on a layer of its own, only the new orbits each frame.
+const AMIN = 4, AMAX = 80;
+const maskCv = document.createElement('canvas'), MS = 320; maskCv.width = maskCv.height = MS;
+const maskCtx = maskCv.getContext('2d', { willReadFrequently: true });
+const autoCv = document.createElement('canvas'), autoCtx = autoCv.getContext('2d');
+let A = { key: '', list: [] }, maskData = null, layerKey = '', layerN = 0;
+// As the web's depth: coarser while the radius moves on screen (regions twice as wide, grids to 48, 8 ms a frame), full when
+// it rests, and for a saved video every frame is searched to the end (user 2026-12-22)
+function autoStep(ms, coarse) {
+  const t0 = performance.now(), steps = Math.min(cellDepth(), 400) + 1, least = S.autoMin * (coarse ? 2 : 1), key = [gen, S.k, least, steps, +coarse].join();
+  if (A.key !== key) { const old = A.k === S.k ? A.list.map(o => o.w).concat((A.carry || []).slice(A.ci)) : [];
+    A = { key, k: S.k, list: [], ids: new Set(), carry: old, ci: 0, lv: 0, i: 0, cells: 0, done: false };
+    maskCtx.clearRect(0, 0, MS, MS); maskData = null; layerKey = ''; }
+  if (A.done) return;
+  const minW = least / D0, levels = [12, 24, 48, 96, 192].filter((n, j) => !j || (n <= 4 * D0 / least && !(coarse && n > 48)));
+  const mark = cells => { maskCtx.beginPath(); for (const c of cells) { c.forEach((q, j) => maskCtx[j ? 'lineTo' : 'moveTo']((q[0] + 1) * MS / 2, (1 - q[1]) * MS / 2)); maskCtx.closePath(); } maskCtx.fill(); maskData = null; };
+  const add = (p, w) => { const nm = OB.orbitName(w, S.k); if (A.ids.has(nm.id)) return; A.ids.add(nm.id);
+    const cells = OB.forwardCells(G, p, steps, 3000, 40); if (!cells.length || OB.widthOf(cells[0]) < minW) return;
+    A.list.push({ w, hue: nm.hue, cells }); A.cells += cells.length;
+    mark(cells); };
+  while (performance.now() - t0 < ms && A.cells < 40000) {
+    if (A.ci < A.carry.length) { const w = A.carry[A.ci++], f = OB.fixed(G, w); if (f) add(f, w); continue; }
+    if (A.lv >= levels.length) { A.done = true; break; }
+    const n = levels[A.lv], i = A.i++; if (i >= n * n) { A.lv++; A.i = 0; continue; }
+    const x = ((i % n) + .5) / n * 2 - 1, y = ((i / n | 0) + .5) / n * 2 - 1; if (x * x + y * y > .98) continue;
+    const kp = poinc2klein([x, y]); if (inside(kp)) continue;
+    if (!maskData) maskData = maskCtx.getImageData(0, 0, MS, MS).data;
+    if (maskData[4 * (((1 - kp[1]) * MS / 2 | 0) * MS + ((kp[0] + 1) * MS / 2 | 0)) + 3] > 128) continue;
+    const c = OB.cell(G, kp, steps); if (!c.length) continue; mark([c]);   // tried: not again, whatever comes of it
+    if (OB.widthOf(c) < minW) continue;
+    const w = OB.word(G, kp, steps); if (w) add(kp, w);
+  }
+  if (A.cells >= 40000) A.done = true;
+}
+function autoDraw(W, H, dpr) {
+  const key = [A.key, S.model, W, H, dpr, cx0, cy0, D].join();
+  if (key !== layerKey) { layerKey = key; layerN = 0; if (autoCv.width !== W * dpr || autoCv.height !== H * dpr) { autoCv.width = W * dpr; autoCv.height = H * dpr; }
+    autoCtx.setTransform(dpr, 0, 0, dpr, 0, 0); autoCtx.clearRect(0, 0, W, H); }
+  pen = autoCtx;
+  for (; layerN < A.list.length; layerN++) { const o = A.list[layerN]; pen.fillStyle = css({ h: o.hue, s: .42, v: .97 }); pen.beginPath(); o.cells.forEach(cellPath); pen.fill(); }
+  pen = ctx; ctx.drawImage(autoCv, 0, 0, W, H);
+}
 function draw(film = false) {
   cellBudget = 12;
   const dpr = devicePixelRatio || 1, W = stage.clientWidth, H = stage.clientHeight;
@@ -329,7 +400,8 @@ function draw(film = false) {
   if (dirty) { setupTable(); if (!gl) web = buildWeb(); dirty = false; }
   // disk
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx0, cy0, D, 0, 7); ctx.fill();
-  // colored regions, under the web
+  // autocolor, under everything else; then the colored regions, under the web
+  if (S.auto) { autoStep(film ? (rec && rec.hi ? 8000 : 2500) : moving() ? 8 : 12, moving() && !film); autoDraw(W, H, dpr); }
   for (const g of S.regions) { if (!g.f) continue; const cells = cellsOf(g); if (!cells.length) continue; ctx.fillStyle = css(g.c); ctx.beginPath(); cells.forEach(cellPath); ctx.fill(); }
   // the orbit: only of the point under the mouse (or finger), only while it is over the disk, never kept or drawn otherwise
   // (user 2026-12-18). No dots (but with Option held: below): every region its points lie in is colored in the selected color (the picker's, which a click
@@ -383,16 +455,21 @@ function dots(orbit, shade, ring = null) {
 }
 // the tracked points are never drawn: the only points ever drawn are the hover orbit's, with Option held (user 2026-12-18, 2026-12-19)
 // a new radius: the colored regions' points are carried along to it in steps of at most 0.01, each step moving them to the
-// middle of their regions in that step's table (billiards.js track), so the regions move steadily and no wall jumps a point
+// middle of their regions in that step's table (billiards.js carry: a periodic region is found again by its word, exactly;
+// others glide, as track). A region that can't be followed with confidence is dropped: gone, too small, at the edge.
 function moveRadius(r1) {
   const r0 = S.r; if (r1 === r0) return;
   if (S.regions.length) { const n = Math.min(300, Math.ceil(Math.abs(r1 - r0) / .01)), steps = (rec && rec.hi ? HIRES : depth()) + 1;
-    for (let j = 1; j <= n; j++) { const T = OB.table(S.k, r0 + (r1 - r0) * j / n); for (const g of S.regions) g.pt = OB.track(T, g.pt, steps); } }
+    const fine = (deep.gen === gen ? Math.max(400, deep.d) : 400) + 1, minW = 3 / D0;   // a region under 3 px wide (unzoomed) is dropped
+    let T0 = OB.table(S.k, r0);
+    for (let j = 1; j <= n && S.regions.length; j++) { const T = OB.table(S.k, r0 + (r1 - r0) * j / n);
+      S.regions = S.regions.filter(g => { const p = OB.carry(T0, T, g, steps, minW, fine); if (p) g.pt = p; return !!p; }); T0 = T; } }
   S.r = r1; dirty = true;
 }
 
-// ---- sliders (no text on the panel: the values are in the hover tips). Radius: stops where the interior angle is π/n; animation pauses at each ----
+// ---- sliders (no text on the panel: the values are in the hover tips). Radius: stops where the interior angle is π/n or the k-gon tiles k.q.k.q; animation pauses at each ----
 let stops = [], sliding = false;
+const snapR = (r, px) => { let b = r, d = 6 / px; for (const s of stops) if (Math.abs(s.r - r) < d) { d = Math.abs(s.r - r); b = s.r; } return b; };   // the nearest stop within 6 px
 const rIn = $('radius'), ticks = $('ticks');
 function syncControls() {
   stops = stopsFor(S.k);
@@ -403,11 +480,12 @@ function syncControls() {
 }
 function readout() {
   const at = stops.find(s => Math.abs(s.r - S.r) < 1e-6), x = Math.PI / angleOf(S.k, S.r);
-  rIn.dataset.tip = 'Radius ' + S.r.toFixed(3) + ', interior angle π/' + (at ? at.n : x.toFixed(2));
+  rIn.dataset.tip = 'Radius ' + S.r.toFixed(3) + ', interior angle π/' + (at && at.n ? at.n : x.toFixed(2)) +
+    (at && at.q ? `, tiles ${S.k}.${at.q === Infinity ? '∞' : at.q}.${S.k}.${at.q === Infinity ? '∞' : at.q}` : '');
 }
 rIn.addEventListener('input', () => {
   let r = +rIn.value; const px = (rIn.clientWidth - 16) / (RMAX() - RMIN);
-  for (const s of stops) if (Math.abs(s.r - r) * px < 6) { r = s.r; break; }
+  r = snapR(r, px);
   stopPlay(); sliding = true; moveRadius(r); readout(); remember();
 });
 rIn.addEventListener('change', () => { sliding = false; rIn.value = S.r; commit(); });
@@ -422,7 +500,7 @@ for (const [w, el] of Object.entries(keyEls)) { el.className = 'ob-key'; $('keys
   el.addEventListener('pointerdown', e => { drag = true; el.setPointerCapture(e.pointerId); e.preventDefault(); });
   el.addEventListener('pointermove', e => { if (!drag) return; const b = $('keys').getBoundingClientRect(), px = b.width / (RMAX() - RMIN);
     let r = RMIN + Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)) * (RMAX() - RMIN);
-    for (const s of stops) if (Math.abs(s.r - r) * px < 6) { r = s.r; break; }
+    r = snapR(r, px);
     if (w === 'from') S.from = Math.min(r, keyHi()); else S.to = Math.max(r, keyLo()); placeKeys(); remember(); });
   const end = () => { if (drag) { drag = false; commit(); } };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); }
@@ -519,11 +597,35 @@ cgsUI.popOn(cv, e => { if (tableAt(e)) { if (!S.tc) { S.tc = { ...S.next }; roll
 const P = '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">';
 // the number of sides: the kit's dial key, the dot going round a circle with a stop for each of 3 to 10, the polygon inside (user 2026-12-18, 12-19)
 const sides = cgsUI.dialKey({ el: '#cp', name: 'Number of sides', values: [3, 4, 5, 6, 7, 8, 9, 10], value: S.k, polygon: true,
-  onInput: k => { stopPlay(); S.k = k; S.r = Math.min(S.r, RMAX()); dirty = true; syncControls(); commit(); } });
+  onInput: k => { stopPlay(); if (k !== S.k) for (const g of S.regions) delete g.w;   // a region's word is of the old polygon's vertices
+    S.k = k; S.r = Math.min(S.r, RMAX()); dirty = true; syncControls(); commit(); } });
 const PDISK = P + '<circle cx="20" cy="20" r="14"/><path d="M6.7 15.6A24.2 24.2 0 0 1 22.8 33.7"/></svg>';
 const models = cgsUI.choices({ el: '#models', value: S.model, cols: 4, onPick: m => { S.model = m; commit(); }, items: [
   { key: 'poincare', name: 'Poincaré disk', icon: PDISK },
   { key: 'klein', name: 'Klein disk', icon: P + '<circle cx="20" cy="20" r="14"/><path d="M6.7 15.6L22.8 33.7"/></svg>' } ] });
+
+// ---- web lines panel: deeper (further back) lines lighter, by hue, thinner; each switch on or off by itself (user 2026-12-22) ----
+const WEBG = (a, b, c) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17.5a9 9 0 0 1 18 0"${a}/><path d="M3 17.5a4.5 4.5 0 0 1 9 0a4.5 4.5 0 0 1 9 0"${b}/><path d="M3 17.5a2.25 2.25 0 0 1 4.5 0a2.25 2.25 0 0 1 4.5 0a2.25 2.25 0 0 1 4.5 0a2.25 2.25 0 0 1 4.5 0"${c}/></svg>`;
+const webBtns = [['wf', 'Deeper lines lighter', WEBG('', ' opacity=".5"', ' opacity=".22"')],
+  ['wh', 'Deeper lines by hue', WEBG(' style="stroke:#c43c2e"', ' style="stroke:#2f9a4c"', ' style="stroke:#3d5fd6"')],
+  ['wt', 'Deeper lines thinner', WEBG(' style="stroke-width:2.6"', ' style="stroke-width:1.4"', ' style="stroke-width:.7"')]].map(([k, name, icon]) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'cgs-ib cgs-line'; b.innerHTML = icon; b.dataset.tip = name; b.setAttribute('aria-label', name);
+  b.onclick = () => { b.blur(); S[k] = !S[k]; syncWeb(); commit(); }; $('webopts').appendChild(b); return [k, b]; });
+// autocolor: a fourth switch; resting on it or holding it pops up a little slider for the smallest region colored
+webBtns.push((() => { const b = document.createElement('button'); b.type = 'button'; b.className = 'cgs-ib cgs-line'; b.dataset.tip = 'Autocolor: every region by its orbit (hold for the smallest size)'; b.setAttribute('aria-label', 'Autocolor');
+  b.innerHTML = '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="9" r="5.5" fill="#f0b65a"/><circle cx="17.5" cy="7.5" r="3.2" fill="#7fb0ee"/><circle cx="16" cy="16.5" r="4.2" fill="#e58aa0"/><circle cx="7" cy="18.5" r="2.3" fill="#8fd39a"/></svg>';
+  b.onclick = () => { b.blur(); S.auto = !S.auto; syncWeb(); commit(); }; $('webopts').appendChild(b);
+  cgsUI.popOn(b, () => [{ label: 'Size' }], { at: 'anchor', onOpen() { const m = [...document.querySelectorAll('.cgs-pop')].pop(); if (!m) return;
+    m.textContent = ''; const el = document.createElement('div'); el.className = 'ob-autopop'; m.appendChild(el);
+    const lo = Math.log(AMIN), hi = Math.log(AMAX);
+    cgsUI.islider({ el, name: 'Smallest region colored', min: 0, max: 1, value: (Math.log(S.autoMin) - lo) / (hi - lo), fmt: () => Math.round(S.autoMin) + ' px wide',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="14" r="2.5"/><circle cx="16" cy="12" r="5.5"/></svg>',
+      onInput: t => { S.autoMin = Math.exp(lo + t * (hi - lo)); remember(); }, onChange: () => commit() });
+    const r = m.getBoundingClientRect(); m.style.left = Math.max(6, Math.min(r.left, innerWidth - r.width - 6)) + 'px'; },
+    onClose() { commit(); } });
+  return ['auto', b]; })());
+function syncWeb() { for (const [k, b] of webBtns) { b.classList.toggle('on', !!S[k]); b.setAttribute('aria-pressed', !!S[k]); } }
+syncWeb();
 
 // ---- color (view panel): the next color (picker; setting it sets the family), and clear all ----
 const cpick = cgsUI.colorPicker({ el: '#cpick', color: S.next, opacity: false, onInput: c => { S.fam = { ...c }; remember(); } });
@@ -561,7 +663,7 @@ function recRadii() {
   out.push(hi); return out;
 }
 async function renderVideo() {
-  const rs = recRadii(), r0 = S.r, dpr = devicePixelRatio || 1, pts0 = S.regions.map(g => g.pt);   // the film moves the points; put back after
+  const rs = recRadii(), r0 = S.r, dpr = devicePixelRatio || 1, regs0 = S.regions.map(g => ({ ...g }));   // the film moves the points and drops regions; put back after
   rec = { stop: false, i: 0, n: rs.length, hi: S.hi && !!gl }; recButton();
   try {
     draw(true);                                       // sets the disk's place on screen
@@ -583,7 +685,7 @@ async function renderVideo() {
     }
     await enc.flush(); if (err) throw err; muxer.finalize();
     return new Blob([muxer.target.buffer], { type: 'video/mp4' });
-  } finally { rec = null; S.regions.forEach((g, i) => { if (pts0[i]) g.pt = pts0[i]; }); S.r = r0; rIn.value = r0; dirty = true; readout(); recButton(); }
+  } finally { rec = null; S.regions = regs0; S.r = r0; rIn.value = r0; dirty = true; readout(); recButton(); }
 }
 function recButton() { const b = $('rec'), hb = $('hires');
   hb.hidden = !gl; hb.disabled = !!rec; hb.classList.toggle('on', S.hi); hb.setAttribute('aria-pressed', S.hi);
@@ -620,6 +722,7 @@ syncControls(); syncColor();
 try { const s = JSON.parse(localStorage.getItem(SLUG + '-state')); if (s) applyState(s); } catch {}
 buttons(); recButton(); commit();
 </script>
+<script>cgsUI.portNote({ year: '2013', from: 'Mathematica' });   // where this app came from (kit, ui-core rule 30)</script>
 <script src="https://chaimgoodmanstrauss.com/gallery-button.js" data-in=".cgs-paneltitle" data-in-max="700" defer></script>
 <script src="https://chaimgoodmanstrauss.com/cgs-visit.js" data-app="outer-billiards" defer></script>
 </body>

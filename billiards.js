@@ -16,11 +16,19 @@ function halfTurnMatrix([cx, cy]) {
 }
 // interior angle of the regular k-gon of circumradius r: cosh r = cot(π/k) cot(α/2)
 const angleOf = (k, r) => 2 * Math.atan(1 / (Math.cosh(r) * Math.tan(Math.PI / k)));
-// stops: radii where the interior angle is π/n
+// stops, by radius: where the interior angle is π/n ({n, r}), and where the k-gon and some q-gon tile k.q.k.q ({q, r}; both
+// when they coincide). The second kind puts a vertex at the right angle of the Wythoff triangle (2, k, q), the k-gon's center
+// at its π/k corner: half the k-gon's angle and half the q-gon's lie to either side of the altitude through that vertex, and
+// cosh r = cos(π/q) / sin(π/k). They pile up at q = ∞ (q: Infinity, apeirogons), so they are kept only while 0.01 apart.
 function stopsFor(k, rmin, rmax) { const out = [];
   for (let n = 2; n < 400; n++) { const c = 1 / (Math.tan(Math.PI / k) * Math.tan(Math.PI / (2 * n)));
     if (c <= 1) continue; const r = Math.acosh(c); if (r > rmax) break; if (r >= rmin) out.push({ n, r }); }
-  return out; }
+  const add = (q, r) => { if (r < rmin || r > rmax) return; const o = out.find(s => Math.abs(s.r - r) < 1e-9); if (o) o.q = q; else out.push({ q, r }); };
+  const rInf = Math.acosh(1 / Math.sin(Math.PI / k)); let prev = -1;
+  for (let q = 3; q < 400; q++) { const c = Math.cos(Math.PI / q) / Math.sin(Math.PI / k);
+    if (c <= 1) continue; const r = Math.acosh(c); if (r - prev < .01 || rInf - r < .01) break; add(q, r); prev = r; }
+  add(Infinity, rInf);
+  return out.sort((a, b) => a.r - b.r); }
 
 // the table: vertices, half-turns about them, cone rays
 function table(k, r) {
@@ -33,7 +41,7 @@ function table(k, r) {
   const rays = [];
   for (let i = 0; i < k; i++) { const a = V[i], b = V[(i + 1) % k], d = [b[0] - a[0], b[1] - a[1]];
     rays.push([b, toCircle(b, d)], [a, toCircle(a, [-d[0], -d[1]])]); }
-  const G = { V, rots, mats, rays };
+  const G = { k, r, V, rots, mats, rays };
   // which rays are where the forward map jumps (the notebook's backward cone segments) and which where its inverse does
   const side = (ray, dir) => { const [a, b] = ray, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], nx = a[1] - b[1], ny = b[0] - a[0], l = Math.hypot(nx, ny) / 1e-6;
     const u = which(G, [m[0] + nx / l, m[1] + ny / l], dir), w = which(G, [m[0] - nx / l, m[1] - ny / l], dir); return u.join() !== w.join(); };
@@ -132,6 +140,62 @@ function track(G, p, steps, rate = .25) {
   const c = cell(G, p, steps); if (!c.length || !inCell(c, p)) return p;
   const m = centroid(c); if (!m || m[0] * m[0] + m[1] * m[1] >= 1 - 1e-9 || inside(G, m) || !inCell(c, m)) return p;
   return [p[0] + rate * (m[0] - p[0]), p[1] + rate * (m[1] - p[1])]; }
+// Tracking a periodic region exactly (user 2026-12-22: the glide above alone lost regions, small ones most, whose walls
+// move further in a step than they are wide). A periodic region is known by its word: the vertices its orbit turns about
+// until it is back in itself. Its middle is the fixed point of those half-turns, one after the other, and in another table
+// the same word's fixed point is the same region, wherever it has moved to, if its orbit there still spells the word.
+// word: p's word in G (null if its orbit doesn't come back into its region within cap steps)
+function word(G, p, steps, cap = 3000) {
+  if (p[0] * p[0] + p[1] * p[1] >= 1 || inside(G, p)) return null;
+  const h = cell(G, p, steps); if (!h.length || !inCell(h, p)) return null; let q = p; const w = [];
+  for (let i = 0; i < cap; i++) { if (inside(G, q)) return null; const u = which(G, q, 1); if (u.length !== 1) return null;
+    w.push(u[0]); q = G.rots[u[0]](q); if (q[0] * q[0] + q[1] * q[1] >= 1) return null; if (inCell(h, q)) return w; }
+  return null; }
+// fixed: the middle of the region of G with word w, or null if there is none (the fixed point is on the table, at or past
+// infinity, or its orbit turns about other vertices)
+// At a stop the tables tile and a region's way back to itself can be no motion at all: every point is fixed. Then the
+// middle is taken from the tables a little to either side (1e-4 of radius), where it is one point.
+function fixed(G, w) {
+  const axis = T => { let M = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    for (const i of w) { const R = T.mats[i]; M = R.map(row => [0, 1, 2].map(c => row[0] * M[0][c] + row[1] * M[1][c] + row[2] * M[2][c])); }
+    const A = M.map((r, i) => r.map((x, j) => x - (i === j))), cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    let v = null, n = 0, big = 1; for (const r of M) for (const x of r) big = Math.max(big, Math.abs(x));
+    for (const [i, j] of [[0, 1], [0, 2], [1, 2]]) { const c = cr(A[i], A[j]), m = Math.hypot(...c); if (m > n) { n = m; v = c; } }
+    if (!v || n < 1e-11 * big * big) return null; const f = [v[0] / v[2], v[1] / v[2]]; return f[0] * f[0] + f[1] * f[1] < 1 ? f : null; };
+  const ok = f => { if (!f) return null; let q = f;
+    for (const i of w) { if (inside(G, q)) return null; const u = which(G, q, 1); if (u.length !== 1 || u[0] !== i) return null; q = G.rots[i](q); }
+    return Math.hypot(q[0] - f[0], q[1] - f[1]) < 1e-6 ? f : null; };
+  return ok(axis(G)) || ok(axis(table(G.k, G.r + 1e-4))) || ok(axis(table(G.k, Math.max(1e-3, G.r - 1e-4)))); }
+// an orbit's names, from its word w (k sides): id tells it from every other orbit (the word turned to start at its least
+// rotation); hue (0 to 1) is the same for orbits that are turns of one another about the table's middle (the steps from
+// each vertex to the next, likewise turned, hashed)
+function minRot(a) { const n = a.length; let i = 0, j = 1, k = 0;
+  while (i < n && j < n && k < n) { const x = a[(i + k) % n], y = a[(j + k) % n]; if (x === y) { k++; continue; }
+    if (x > y) i += k + 1; else j += k + 1; if (i === j) j++; k = 0; }
+  return Math.min(i, j); }
+function orbitName(w, k) { const n = w.length, r = minRot(w), id = w.slice(r).concat(w.slice(0, r)).join(' ');
+  const d = w.map((x, i) => (w[(i + 1) % n] - x + k) % k), q = minRot(d); let h = 2166136261;
+  for (let i = 0; i < n; i++) h = Math.imul(h ^ (d[(i + q) % n] + 1), 16777619); h = Math.imul(h ^ n, 16777619);
+  h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13;
+  return { id, hue: (h >>> 0) / 4294967296 }; }
+// a colored region g ({pt, w, it}) carried from table G0 to table G1: the new point, or null when the region is to be
+// dropped (user 2026-12-22: "when a region is too small to be confident that it should be tracked, then just drop it. And
+// when colors reach the edge or become difficult to track there, drop them as well"). A periodic region (g.w, its word in
+// the table it was first moved from, read as deep as the web was drawn: fine) goes to where its word puts it, and is dropped when
+// no region spells that word any more. Any other region glides (track) if its orbit runs off to infinity, and is dropped when its point has no region, when
+// the vertices its orbit turns about (g.it) change (a wall has passed over it), or when its orbit neither comes back nor runs off. Either kind is dropped when its
+// region is narrower than minW (Klein) or its point is at the edge (Poincaré radius over about .98).
+function carry(G0, G1, g, steps, minW = 0, fine = steps) {
+  if (g.w === undefined) g.w = word(G0, g.pt, Math.max(steps, fine));
+  let f;
+  if (g.w) { f = fixed(G1, g.w); if (!f) return null; }
+  else { f = track(G1, g.pt, steps); if (f === g.pt) return null;
+    let q = f, it = '', i = 0; for (; i < steps; i++) { if (q[0] * q[0] + q[1] * q[1] >= 1 || inside(G1, q)) break; const u = which(G1, q, 1); if (u.length !== 1) break; it += u[0]; q = G1.rots[u[0]](q); }
+    if (i === steps) return null;                     // neither periodic nor running off: no telling its region from the next
+    const n = Math.min(it.length, g.it === undefined ? 0 : g.it.length); if (n && it.slice(0, n) !== g.it.slice(0, n)) return null; g.it = it; }
+  if (1 - f[0] * f[0] - f[1] * f[1] < 4e-4) return null;
+  const c = cell(G1, f, steps); if (!c.length || !inCell(c, f) || widthOf(c) < minW) return null;
+  return f; }
 // the cells of p's forward orbit, up to its period (until it comes back into its first cell; then .closed), cap cells and
 // at most ms milliseconds. Fast (user 2026-12-18: "maybe the animation can optimize calculating regions and orbits if it
 // knows what they were"): the first cell is worked out once, and each later one is that cell carried along by the same
@@ -186,6 +250,6 @@ function web(G, depth, maxSeg) {
   return out;
 }
 
-const OB = { poinc2klein, klein2poinc, halfTurn, angleOf, stopsFor, table, which, inside, orbit, web, cell, inCell, forwardCells, images, centroid, track };
+const OB = { poinc2klein, klein2poinc, halfTurn, angleOf, stopsFor, table, which, inside, orbit, web, cell, inCell, forwardCells, images, centroid, track, word, fixed, carry, orbitName, widthOf };
 if (typeof module !== 'undefined') module.exports = OB; else window.OB = OB;
 })();
