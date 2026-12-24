@@ -260,7 +260,7 @@ vec3 tint(uint hs, float a1, float a2) {
   return col; }`;
 const FRAG = `#version 300 es
 precision highp float;
-uniform int uK, uSteps, uModel, uMode; uniform int uDirect; uniform vec3 uC[10], uL[10], uC2[10], uC3[10]; uniform vec2 uCenter; uniform float uD, uHalf, uFade, uThin, uPx; uniform vec3 uInk; uniform sampler2D uID, uCell; uniform int uCells;
+uniform int uK, uSteps, uModel, uMode; uniform int uDirect; uniform vec3 uC[10], uL[10], uC2[10], uC3[10]; uniform vec2 uCenter; uniform float uD, uHalf, uFade, uThin, uPx; uniform vec3 uInk; uniform sampler2D uID, uCell; uniform int uCells, uAtStop;
 layout(location = 0) out vec4 o; layout(location = 1) out vec4 o2;   // o2: only the texture's (mode 1), for its second pass
 const float NOISE = 2e-7;                           // a few float32 roundings, relative
 float md(vec3 a, vec3 b) { return a.x * b.x + a.y * b.y - a.z * b.z; }
@@ -374,7 +374,7 @@ void tex(vec3 p0, vec3 u, vec3 v) {
   // middle is taken once round its period, the nearest wall noted (uL are unit normals: their product with a point is the
   // sinh of its distance), and a pixel further from the middle than that is not of the region: fine web not yet cut,
   // given the one key of everything unfollowed and drawn dark, as the smallest regions are.
-  if (ring && n > 0) { vec3 cj = cen0; float dw = 1e9;
+  if (ring && n > 0 && uAtStop == 0) { vec3 cj = cen0; float dw = 1e9;   // (not at a stop: there every region is a polygon that comes back the same way after some turns, though this pass cannot always tell, and is filled whole)
     for (int j = 0; j < 6000; j++) { if (j >= n) break; int idx = turnAbout(cj); if (idx < 0) break;
       dw = min(dw, min(abs(dot(uL[idx], cj)), abs(dot(uL[(idx + uK - 1) % uK], cj)))); vec3 C = uC[idx]; cj = -cj - 2. * md(cj, C) * C; cj.z = sqrt(1. + dot(cj.xy, cj.xy)); }
     float ch = -md(p0, cen0); if (sqrt(max(0., ch * ch - 1.)) > 1.03 * dw + 1e-3) { hs = 0x9e3779b9u; h1 = float((hs >> 16) & 255u) / 255.; h2 = float((hs >> 24) & 255u) / 255.; m = 0.; } }
@@ -522,7 +522,7 @@ function glInit() {
     glP2 = prog(FRAG2); glU2 = {}; for (const n of ['uA', 'uB', 'uID', 'uCell', 'uCells', 'uModel2', 'uCenter2', 'uD2', 'uPx', 'uDirect', 'uGrad', 'uGradOn', 'uScale', 'uHueW', 'uTime', 'uFlat']) glU2[n] = gl.getUniformLocation(glP2, n);
     glFB = gl.createFramebuffer(); glFB2 = gl.createFramebuffer(); glT = [gl.createTexture(), gl.createTexture(), gl.createTexture()]; glTsize = ''; geomKey = '';
     const pr = glP = prog(FRAG); gl.useProgram(pr); glU = {};
-    for (const n of ['uK', 'uSteps', 'uModel', 'uMode', 'uDirect', 'uC', 'uL', 'uC2', 'uC3', 'uGrad', 'uGradOn', 'uCenter', 'uD', 'uHalf', 'uInk', 'uFade', 'uThin', 'uPx', 'uScale', 'uHueW', 'uTime', 'uFlat', 'uID', 'uCell', 'uCells']) glU[n] = gl.getUniformLocation(pr, n);
+    for (const n of ['uK', 'uSteps', 'uModel', 'uMode', 'uDirect', 'uC', 'uL', 'uC2', 'uC3', 'uGrad', 'uGradOn', 'uCenter', 'uD', 'uHalf', 'uInk', 'uFade', 'uThin', 'uPx', 'uScale', 'uHueW', 'uTime', 'uFlat', 'uID', 'uCell', 'uCells', 'uAtStop']) glU[n] = gl.getUniformLocation(pr, n);
   } catch (e) { console.warn('Outer Billiards: no GPU web, drawing it on the CPU.', e); gl = null; }
   glKey = '';
 }
@@ -575,7 +575,7 @@ function noisePass(d) { noiseOK = false; if (!FILL() || !webArgs) return; const 
   // region drawn later rubs out a line along its walls that can take edge pixels from one drawn before; a pixel skipped
   // and then rubbed out had no orbit at all, and came out in the gradient's first color: red ticks on the rims of disks, and
   // black specks, in the square at r = 0.48727, user 2026-12-23, "weird errors here")
-  if (!glFloat || gk !== geomKey) { geomKey = gk; geomN++; gl.uniform1i(glU.uCells, cells ? 1 : 0); gl.uniform1i(glU.uID, 2); gl.uniform1i(glU.uCell, 3);
+  if (!glFloat || gk !== geomKey) { geomKey = gk; geomN++; gl.uniform1i(glU.uCells, cells ? 1 : 0); gl.uniform1i(glU.uID, 2); gl.uniform1i(glU.uCell, 3); gl.uniform1i(glU.uAtStop, stops.some(st => Math.abs(st.r - S.r) < 1e-9) ? 1 : 0);
     gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, glFB); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
     webRows(w, h, q, H, d, 0, h, 1); }
   gl.viewport(0, 0, w, h); gl.scissor(0, 0, w, h);
@@ -641,7 +641,7 @@ function webRows(w, h, q, H, steps, y, n, mode = 0) {
 
 // ---- state (the Manipulate's controls, plus the radius and the colored regions) ----
 const DEFAULT = { k: 5, r: .5,                        // earlier than the right-angled pentagon's stop, so play runs through it (user 2026-12-18)
-  model: 'poincare', hi: false, wf: false, wo: 1, wda: true, wdw: true, auto: false, autoMin: 12, wn: true, ns: 1, nh: .3, nt: true, np: 1, ng: true, ag: false, agn: 'SandyTerrain', pg: 'SandyTerrain', cm: 'solid', ngn: 'SandyTerrain', aun: 'SandyTerrain',   // (user 2026-12-23: "default is pentagon with desert gradient and noise on")
+  model: 'poincare', hi: false, wf: false, wda: true, wdw: true, auto: false, autoMin: 12, wn: true, ns: 1, nh: .3, nt: true, np: 1, ng: true, ag: false, agn: 'SandyTerrain', pg: 'SandyTerrain', cm: 'solid', ngn: 'SandyTerrain', aun: 'SandyTerrain',   // (user 2026-12-23: "default is pentagon with desert gradient and noise on")
     // ns, nh: the texture's scale and range of hues; ag, agn: autocolor within a gradient, and which
     // wf: web lines by depth (deeper ones lighter and thinner, the top darker)
   speed: .25, from: 0.05, to: 3, pt: [0, -0.8], regions: [], adv: false, kf: { g: [], w: [], c: [] },
@@ -650,7 +650,7 @@ const DEFAULT = { k: 5, r: .5,                        // earlier than the right-
   fam: { h: .58, s: .5, v: .97, a: 1 }, next: { h: .58, s: .5, v: .97, a: 1 } };
 const S = JSON.parse(JSON.stringify(DEFAULT));
 const r3 = x => +x.toFixed(3);
-const snap = () => ({ k: S.k, r: +S.r.toFixed(5), model: S.model, hi: S.hi ? 1 : 0, wf: +S.wf, wo: +S.wo.toFixed(3), wda: +S.wda, wdw: +S.wdw, ngn: S.ngn, aun: S.aun, pg: S.pg, cm: S.cm, auto: +S.auto, autoMin: +S.autoMin.toFixed(1), wn: +S.wn, ns: +S.ns.toFixed(3), nh: +S.nh.toFixed(3), nt: +S.nt, np: +S.np.toFixed(3), ng: +S.ng, ag: +S.ag, agn: S.agn, speed: +S.speed.toPrecision(3), from: +S.from.toFixed(5), to: +S.to.toFixed(5),
+const snap = () => ({ k: S.k, r: +S.r.toFixed(5), model: S.model, hi: S.hi ? 1 : 0, wf: +S.wf, wda: +S.wda, wdw: +S.wdw, ngn: S.ngn, aun: S.aun, pg: S.pg, cm: S.cm, auto: +S.auto, autoMin: +S.autoMin.toFixed(1), wn: +S.wn, ns: +S.ns.toFixed(3), nh: +S.nh.toFixed(3), nt: +S.nt, np: +S.np.toFixed(3), ng: +S.ng, ag: +S.ag, agn: S.agn, speed: +S.speed.toPrecision(3), from: +S.from.toFixed(5), to: +S.to.toFixed(5),
   dir: pdir, ...(view.z !== 1 || view.x !== 0 || view.y !== 0 ? { vw: [+view.x.toFixed(5), +view.y.toFixed(5), +view.z.toFixed(4)] } : {}),   // all of the state (user 2026-12-23: "all of the state is saved"): the direction of play, the view where it is zoomed or moved
   regions: S.regions.map(g => ({ pt: g.pt.map(x => +x.toFixed(6)), c: hsv(g.c), f: g.f ? 1 : 0 })),
   fam: hsv(S.fam), next: hsv(S.next), ...(S.tc ? { tc: hsv(S.tc) } : {}), ...(S.bg ? { bg: hsv(S.bg) } : {}), ...(S.ec ? { ec: hsv(S.ec) } : {}), adv: +S.adv, ...(KT.some(t => S.kf[t].length) ? { kf: Object.fromEntries(KT.map(t => [t, S.kf[t].map(f => ({ r: +f.r.toFixed(5), v: t === 'g' || !f.v ? f.v : hsv(f.v) }))])) } : {}) });
@@ -661,7 +661,6 @@ function commit() { kfKeep();
   // With keyframes set, the gradient is always theirs (user 2026-12-23: "animation gradient always overrides any gradient on
   // the noise subpanel"; asked, the user chose: at all times, also right after loading and after the texture's drop): off a
   // keyframe a gradient picked or dropped does not hold; to change it there, add a keyframe first, then pick.
-  if (S.adv && S.kf.g.length && !rec && !kfAt('g')) { kfApply('g'); trayShow(); }
   const s = JSON.stringify(snap()); if (undo.at(-1) !== s) { undo.push(s); if (undo.length > 200) undo.shift(); redo = []; } buttons(); remember(); }
 const remember = () => localStorage.setItem(SLUG + '-state', JSON.stringify(snap()));
 // a stored, pasted or loaded state is checked field by field: anything missing or not a finite number keeps its value
@@ -673,7 +672,7 @@ function applyState(o) {
   if (o.model === 'poincare' || o.model === 'klein') S.model = o.model;
   if (o.hi !== undefined) S.hi = !!o.hi;
   S.wf = !!(o.wf || o.wt);                             // older states: plain web (wt: when thinner was a switch of its own)
-  S.wo = num(o.wo, 1, 0, 1); S.wda = o.wda === undefined ? true : !!o.wda; S.wdw = o.wdw === undefined ? true : !!o.wdw;
+  S.wda = o.wda === undefined ? true : !!o.wda; S.wdw = o.wdw === undefined ? true : !!o.wdw;
   S.wn = !!o.wn; S.auto = !!o.auto; S.autoMin = num(o.autoMin, S.autoMin, AMIN, AMAX);
   S.ns = num(o.ns, 1, NSMIN, NSMAX); S.nh = num(o.nh, .3, 0, 1); S.nt = o.nt === undefined ? true : !!o.nt; S.np = num(o.np, 1, NPMIN, NPMAX); S.ng = !!o.ng;
   S.ag = !!o.ag; if (typeof o.agn === 'string') S.agn = o.agn;
@@ -701,7 +700,7 @@ function applyState(o) {
     else if (o.kf && typeof o.kf === 'object') for (const t of KT) for (const f of (Array.isArray(o.kf[t]) ? o.kf[t] : []).filter(okR).slice(0, 40))
       if (t === 'g' ? okG(f.v) : true) kf[t].push({ r: +f.r, v: t === 'g' ? f.v : hc(f.v, { h: .33, s: .7, v: .6, a: 1 }) });
     for (const t of KT) kf[t].sort((a, b) => a.r - b.r); S.kf = kf; }
-  KFG = null; if (kfAny()) kfApply();                  // a loaded state shows its keyframes' colors at once
+  KFG = null;
   cgsUI.closePopMenu();
   sides.set(S.k); models.set(S.model); syncWeb(); syncControls(); syncColor(); recButton(); dirty = true; buttons(); remember();
 }
@@ -721,6 +720,7 @@ let D0 = 1, mx0 = 0, my0 = 0;                       // the unzoomed disk's radiu
 // zoom: wheel / trackpad pinch about the pointer, two-finger pinch on touch; 1 = the whole disk (not saved)
 const view = { z: 1, x: 0, y: 0 };
 function zoomAt(X, Y, f, dX = 0, dY = 0) {           // X, Y in css px on the canvas; dX, dY: a pan in css px
+  if (rec) return;                                   // not while a video is made: a scroll or pinch over the view then zoomed the frames that followed, the disk cut off (user 2026-12-23: "make sure the entire disk is visible in saved video")
   const q = toDisk(X, Y), z = Math.max(1, Math.min(2000, view.z * f)), Dn = D0 * z;
   const ncx = X + dX - Dn * q[0], ncy = Y + dY + Dn * q[1], lim = 1 - 1 / z;
   view.z = z; view.x = Math.max(-lim, Math.min(lim, (mx0 - ncx) / Dn)); view.y = Math.max(-lim, Math.min(lim, (ncy - my0) / Dn)); remember();
@@ -776,8 +776,16 @@ const AMIN = 4, AMAX = 80, NSMIN = .1436, NSMAX = 1.587;   // the grain slider: 
 // autocolor within a gradient (user 2026-12-23): the kit's preloaded gradients; an orbit's place along the picked one is its hash
 let KFG = null;                                      // color keyframes: the gradient now mixed between two of them (see kfApply)
 let GRADS = []; cgsUI.gradients().then(l => { GRADS = l; });
-const autoGrad = () => KFG || GRADS.find(g => g.name === S.agn) || GRADS[0] || null;   // autocolor: always from the gradient in use (the keys', else the one selected)
-const noiseGrad = () => S.ng ? KFG || GRADS.find(g => g.name === (S.ngn || S.agn)) || GRADS[0] : null;   // the texture within a gradient: its own switch and pick
+// The gradient the fills are colored from (user 2026-12-23: "when solid fill by gradient option is selected, fill with current
+// gradient selection. Only use keyframes during animation; always with selection override when not playing. No 'drop'
+// button necessary; same for noise"): while the animation runs (or a video is made) and there are gradient keys, the
+// keys' gradient at this radius; at all other times the gradient selected on the color panel (on a key that holds a solid
+// color, that color: selecting such a key shows it). This reverses "keyframe gradients always win" of earlier that day.
+const gradInUse = () => { const sel = GRADS.find(g => g.name === S.pg) || GRADS[0] || null; if (!(S.adv && S.kf.g.length)) return sel;
+  if (playing || rec) return KFG || GRADS.find(g => g.name === S.agn) || sel;
+  const f = kfAt('g'); return f && Array.isArray(f.v) ? { name: 'kf', stops: f.v } : sel; };
+const autoGrad = () => gradInUse();
+const noiseGrad = () => S.ng ? gradInUse() : null;   // the texture within a gradient: its own switch
 const maskCv = document.createElement('canvas'), MS = 320; maskCv.width = maskCv.height = MS;
 const maskCtx = maskCv.getContext('2d', { willReadFrequently: true });
 const autoCv = document.createElement('canvas'), autoCtx = autoCv.getContext('2d');
@@ -785,7 +793,7 @@ let A = { key: '', list: [], small: [] }, maskData = null, layerKey = '', layerN
 // As the web's depth: coarser while the radius moves on screen (regions twice as wide, grids to 48, 8 ms a frame), full when
 // it rests, and for a saved video every frame is searched to the end (user 2026-12-22)
 function autoStep(ms, coarse, amin = S.autoMin) {
-  const t0 = performance.now(), steps = Math.min(cellDepth(), 400) + 1, least = amin * (coarse ? 2 : 1), key = [gen, S.k, least, steps, +coarse].join();
+  const t0 = performance.now(), steps = Math.min(cellDepth(), 400) + 1, least = amin * (coarse ? 2 : 1), key = [gen, S.k, least, steps, +coarse, view.x, view.y, view.z, S.model].join();
   if (A.key !== key) { const same = A.k === S.k && A.min === amin, kept = same ? A.list.map(o => o.w).concat((A.carry || []).slice(A.ci, Math.max(A.ci, A.nKept || 0))) : [], old = same ? kept.concat(A.small) : [];
     // while the radius moves the grids are not begun again each frame but gone on with, round and round, so that regions
     // that appear or grow past the least size are found as they do (user 2026-12-22); A.small: those not far under it,
@@ -793,16 +801,25 @@ function autoStep(ms, coarse, amin = S.autoMin) {
     A = { key, k: S.k, min: amin, nKept: kept.length, list: [], small: [], ids: new Set(), carry: old, ci: 0, lv: same && coarse ? A.lv || 0 : 0, i: same && coarse ? A.i || 0 : 0, tried: 0, cells: 0, done: false };
     maskCtx.clearRect(0, 0, MS, MS); maskData = null; layerKey = ''; }
   if (A.done) return;
-  const minW = least / D0, levels = [12, 24, 48, 96, 192].filter((n, j) => !j || (n <= 4 * D0 / least && !(coarse && n > 48)));
+  // Regions are looked for in what the view shows, and sized as they are on screen (user 2026-12-23, of the heptagon's stop
+  // zoomed in at the rim: "these regions are messed up": found only by their size in the whole disk, the regions there, big
+  // on screen, were left to the per-pixel pass, which at the rim is past what single precision follows). The grids are laid
+  // over the window (in the disk's own coordinates, v0 to v1), the mask of what has been tried likewise; unzoomed, the
+  // window is the whole disk and all is as before. scrW: a cell's width on screen, px.
+  const W = stage.clientWidth, H = stage.clientHeight, cA = toDisk(0, H), cB = toDisk(W, 0);
+  const v0 = [Math.max(-1, cA[0]), Math.max(-1, cA[1])], v1 = [Math.min(1, cB[0]), Math.min(1, cB[1])]; if (!(v1[0] > v0[0] && v1[1] > v0[1])) return;
+  const toM = g => [(g[0] - v0[0]) / (v1[0] - v0[0]) * MS, (v1[1] - g[1]) / (v1[1] - v0[1]) * MS];
+  const scrW = c => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const v of c) { const q = toScr(disp(v)); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); } return Math.max(x1 - x0, y1 - y0); };
+  const levels = [12, 24, 48, 96, 192].filter((n, j) => !j || (n <= 4 * D0 / least && !(coarse && n > 48)));
   const total = levels.reduce((a, n) => a + n * n, 0);
-  const mark = cells => { maskCtx.beginPath(); for (const c of cells) { c.forEach((q, j) => maskCtx[j ? 'lineTo' : 'moveTo']((q[0] + 1) * MS / 2, (1 - q[1]) * MS / 2)); maskCtx.closePath(); } maskCtx.fill(); maskData = null; };
+  const mark = cells => { maskCtx.beginPath(); for (const c of cells) { c.forEach((q, j) => maskCtx[j ? 'lineTo' : 'moveTo'](...toM(disp(q)))); maskCtx.closePath(); } maskCtx.fill(); maskData = null; };
   // An orbit once colored stays colored as the radius moves, as a region the user colored does (user 2026-12-22: "autocolors
   // need to persist just like chosen ones"): kept (found again by its word) it is dropped only as those are, when it is gone,
   // under 3 px wide or at the edge. The least size is for finding new ones.
   const add = (p, w, kept) => { const nm = OB.orbitName(w, S.k); if (A.ids.has(nm.id)) return; A.ids.add(nm.id);
     if (kept && 1 - p[0] * p[0] - p[1] * p[1] < 4e-4) return;
-    const c0 = OB.cell(G, p, steps), wd = c0.length ? OB.widthOf(c0) : 0;
-    if (wd < (kept ? Math.min(minW, 3 / D0) : minW)) { if (!kept && wd > minW / 3) A.small.push(w); return; }
+    const c0 = OB.cell(G, p, steps), wd = c0.length ? scrW(c0) : 0;
+    if (wd < (kept ? Math.min(least, 3) : least)) { if (!kept && wd > least / 3) A.small.push(w); return; }
     const cells = OB.forwardCells(G, p, steps, coarse ? 300 : 3000, coarse ? 8 : 40); if (!cells.length) return;
     A.list.push({ w, p, hue: nm.hue, cells }); A.cells += cells.length; mark(cells); };
   const keepMs = coarse ? Math.max(ms, 30) : ms;        // while moving: the colored orbits first, all of them if 30 ms will do
@@ -813,12 +830,12 @@ function autoStep(ms, coarse, amin = S.autoMin) {
     if (A.lv >= levels.length) { A.lv = 0; A.i = 0; }
     const n = levels[A.lv], i = A.i++; if (i >= n * n) { A.lv++; A.i = 0; continue; }
     A.tried++;
-    const x = ((i % n) + .5) / n * 2 - 1, y = ((i / n | 0) + .5) / n * 2 - 1; if (x * x + y * y > .98) continue;
-    const kp = poinc2klein([x, y]); if (inside(kp)) continue;
+    const x = v0[0] + ((i % n) + .5) / n * (v1[0] - v0[0]), y = v0[1] + ((i / n | 0) + .5) / n * (v1[1] - v0[1]); if (x * x + y * y > (view.z > 1 ? .9995 : .98)) continue;
+    const kp = S.model === 'klein' ? [x, y] : poinc2klein([x, y]); if (inside(kp)) continue;
     if (!maskData) maskData = maskCtx.getImageData(0, 0, MS, MS).data;
-    if (maskData[4 * (((1 - kp[1]) * MS / 2 | 0) * MS + ((kp[0] + 1) * MS / 2 | 0)) + 3] > 128) continue;
+    { const mq = toM([x, y]), mi = Math.min(MS - 1, Math.max(0, mq[1] | 0)) * MS + Math.min(MS - 1, Math.max(0, mq[0] | 0)); if (maskData[4 * mi + 3] > 128) continue; }
     const c = OB.cell(G, kp, steps); if (!c.length) continue; mark([c]);   // tried: not again, whatever comes of it
-    if (OB.widthOf(c) < minW) continue;
+    if (scrW(c) < least) continue;
     const w = OB.word(G, kp, steps); if (w) add(kp, w);
   }
   if (A.cells >= 40000) A.done = true;
@@ -898,8 +915,18 @@ function texOf(w, p0) { const n = w.length; if (n > 4000) return null; let f = O
   // (an outer region's copy, its middle elsewhere: it must hold its own point, and lie in the disk)
   if (out) for (const c of cells) c.bad = !(c.pt[0] * c.pt[0] + c.pt[1] * c.pt[1] < 1) || !OB.inCell(c.poly, c.pt) || c.poly.some(q => !q[2] && q[0] * q[0] + q[1] * q[1] > 1 + 1e-9);
   let th = seen(cells[0].a, k2p(ap(P, u0))) - cells[0].ang; th = ((th % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-  let kind = -1; if (Math.min(th, 2 * Math.PI - th) < 1e-7) kind = 1;
-  else for (let m = 2, mm = Math.floor(depth() / n); m <= mm; m++) { const x = m * th / (2 * Math.PI); if (Math.abs(x - Math.round(x)) < 1e-6 * m) { kind = m; break; } }
+  // The angle is better had from the trace of the way back, 1 + 2 cos(angle), the half-turns multiplied as they are (the
+  // angle seen from the middle, above, is taken with a product rescaled as it goes and a point very near the middle: at the
+  // heptagon's 7.5.7.5 stop it missed a fifth of a turn after 98 steps, and read no turn at all as a slight one).
+  { let U = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], big = 1; for (const i of w) { const R = G.mats[i]; U = R.map(r => [0, 1, 2].map(c => r[0] * U[0][c] + r[1] * U[1][c] + r[2] * U[2][c])); }
+    for (const r of U) for (const x of r) big = Math.max(big, Math.abs(x)); if (big < 1e5) th = Math.acos(Math.max(-1, Math.min(1, (U[0][0] + U[1][1] + U[2][2] - 1) / 2))); }
+  let kind = -1; if (Math.min(th, 2 * Math.PI - th) < 2e-5) kind = 1;
+  // (any order up to 60, however long the orbit: it used to stop at depth / n, the most the first pass could tell, and at the
+  // heptagon's 7.5.7.5 stop the outer pentagons, of long orbits, were then taken for regions that never come back the same
+  // way and drawn as disks; user 2026-12-23: "why in this one are textures of outer polygons circular -- looks like
+  // discrete orbits")
+  // (off a stop only low orders, and tightly: with 60 allowed, one orbit in 150 was read as coming back, by chance)
+  else { const stop = stops.some(st => Math.abs(st.r - S.r) < 1e-9); for (let m = 2, mm = stop ? 60 : 12; m <= mm; m++) { const x = m * th / (2 * Math.PI); if (Math.abs(x - Math.round(x)) < (stop ? 2e-6 : 2e-7) * m) { kind = m; break; } } }
   // A region that turns and never comes back the same way is only the disk about its middle that clears its walls (see tex,
   // "the disk"): its polygon here, cut by the steps followed, is larger, with corners and, near a stop, long spikes that are
   // not of the region (user 2026-12-23, of the square at r = 0.48727: "weird errors here": dark red spikes between the
@@ -983,10 +1010,11 @@ function draw(film = false) {
   if (hoverHold && !OB.inCell(hoverHold, kp)) hoverHold = null;
   if (showOrbit && !film && !hoverHold && !optDown) { const ok = gen + '|' + kp + '|' + cellDepth();
     if (ok !== orbitKey) { orbitKey = ok; orbitCells = OB.forwardCells(G, kp, cellDepth() + 1, RCAP, moving() ? 8 : 40); }
-    if (orbitCells.length) { ctx.fillStyle = css({ ...S.next, a: 1 }); ctx.beginPath(); orbitCells.forEach(cellPath); ctx.fill(); } }
+    // (see-through, so the texture under the orbit's regions still shows; user 2026-12-23: "when mousing over and showing the
+    // orbits of a region, make it a translucent overlay so underlying texture might be visible"; it was solid)
+    if (orbitCells.length) { ctx.fillStyle = css({ ...S.next, a: .45 }); ctx.beginPath(); orbitCells.forEach(cellPath); ctx.fill(); } }
   else if (orbitCells.length) { orbitCells = []; orbitKey = ''; }
   // web: from the GPU (at screen-pixel size while the radius moves), or the CPU's segments
-  ctx.globalAlpha = S.wf ? S.wo : 1;                 // the web's opacity: an option of web by depth (user 2026-12-23)
   if (gl) ctx.drawImage(webSrc, 0, 0, W, H);
   else { ctx.lineWidth = .7; ctx.strokeStyle = `rgb(${INK().map(x => Math.round(255 * x))})`; ctx.beginPath(); for (const [a, b] of web) geo(a, b); ctx.stroke(); }
   ctx.globalAlpha = 1;
@@ -1064,8 +1092,9 @@ function kfApply(only) { if (!S.adv) { KFG = null; return; }
 // On a key, a change of its color or gradient is the key's at once, no press needed (user 2026-12-23: "when a color key
 // is selected (or slider is there) when color or gradient is selected, update the key, so that it can be edited"): every
 // commit looks.
-function kfKeep() { if (rec || !S.adv) return; let ch = false;
-  for (const t of KT) { const f = kfAt(t); if (!f) continue; const v = kfVal(t); if (!kfEq(t, f.v, v)) { f.v = v; ch = true; } } if (ch) kfRows(); }
+function kfKeep() { if (rec || playing || !S.adv) return; let ch = false;
+  // (a gradient key is changed only by a pick made on it: see the tray's onPick and colorToKey)
+  for (const t of ['w', 'c']) { const f = kfAt(t); if (!f) continue; const v = kfVal(t); if (!kfEq(t, f.v, v)) { f.v = v; ch = true; } } if (ch) kfRows(); }
 // the gradient tray shows the gradient in use: on a keyframe, that keyframe's (user 2026-12-23: "highlight selected gradient
 // when keyframe selected"); between two keyframes of different gradients it is a mix, and none is lit
 function trayShow() { let t; try { t = gradTray; } catch { return; }   // (not yet made when the page first builds)
@@ -1175,7 +1204,9 @@ function moveRadius(r1) {
     let T0 = OB.table(S.k, r0);
     for (let j = 1; j <= n && S.regions.length; j++) { const T = OB.table(S.k, r0 + (r1 - r0) * j / n);
       S.regions = S.regions.filter(g => { const p = OB.carry(T0, T, g, steps, minW, fine); if (p) g.pt = p; return !!p; }); T0 = T; } }
-  S.r = r1; dirty = true; if (kfAny()) { kfApply(); if (!rec && S.kf.g.length) trayShow(); }
+  // keys are followed only while the animation runs or a video is made; otherwise only a key the radius lands on is shown
+  // (its own row's), so that it can be seen and edited, and nothing else is changed
+  S.r = r1; dirty = true; if (kfAny()) { if (playing || rec) kfApply(); else for (const t of KT) if (kfAt(t)) kfApply(t); }
 }
 
 // ---- sliders (no text on the panel: the values are in the hover tips). Radius: stops where the interior angle is π/n or the k-gon tiles k.q.k.q; animation pauses at each ----
@@ -1360,9 +1391,7 @@ const webSw = cgsUI.switches({ el: '#webopts', cols: 4, onToggle: (k, on) => { S
   commit(); }, items: [
   { key: 'wf', name: 'Web by depth: deeper lines lighter and thinner, the top darker', icon: WEBG(' style="stroke-width:2.6"', ' style="stroke-width:1.4" opacity=".6"', ' style="stroke-width:.7" opacity=".35"'),
     // its option (user 2026-12-23: "on the edge depth button, make a pop out subpanel for opacity"): how opaque the web is
-    options: body => { webCtl.wo = cgsUI.islider({ el: body, name: 'Opacity of the web', min: 0, max: 1, value: S.wo, fmt: () => Math.round(S.wo * 100) + '%',
-      icon: SV + '<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6" opacity=".4"/></svg>',
-      onInput: t => { S.wo = t; remember(); }, onChange: () => commit() });
+    options: body => {   // (the web's opacity slider was here for a few hours; user 2026-12-23: "remove opacity slider from line subpanel; always full opaque")
       // by depth: lighter, thinner, each a switch (user 2026-12-23: "put back depth opacity/line width toggle")
       webCtl.wd = cgsUI.switches({ el: body.appendChild(document.createElement('div')), onToggle: (k, on) => { S[k] = on; commit(); }, items: [
         { key: 'wda', name: 'Deeper lines lighter', icon: WEBG('', ' opacity=".55"', ' opacity=".25"') },
@@ -1382,8 +1411,7 @@ const webSw = cgsUI.switches({ el: '#webopts', cols: 4, onToggle: (k, on) => { S
       // the noise moving in time, a switch of its own (user 2026-12-23: "make the time thing an option on the perlin subpanel")
       webCtl.nt = cgsUI.switches({ el: body.appendChild(document.createElement('div')), onToggle: (k, on) => { S[k] = on; commit(); }, items: [
         { key: 'nt', name: 'Texture moves in time', icon: SV + '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/></svg>' },
-        { key: 'ng', name: 'Stay within a gradient (the drop gives it the one picked on the color panel)', icon: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><defs><linearGradient id="ob-gr2"><stop offset="0" stop-color="#3b2f8f"/><stop offset=".5" stop-color="#e0623a"/><stop offset="1" stop-color="#f6e27a"/></linearGradient></defs><rect x="3" y="7" width="18" height="10" rx="2" fill="url(#ob-gr2)"/></svg>' }] });
-      dropBtn(body, 'Give the texture the gradient now picked on the color panel', () => { S.ngn = S.pg; S.ng = true; KFG = null; webCtl.nt.set('ng', true); }); } },
+        { key: 'ng', name: 'Stay within the selected gradient', icon: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><defs><linearGradient id="ob-gr2"><stop offset="0" stop-color="#3b2f8f"/><stop offset=".5" stop-color="#e0623a"/><stop offset="1" stop-color="#f6e27a"/></linearGradient></defs><rect x="3" y="7" width="18" height="10" rx="2" fill="url(#ob-gr2)"/></svg>' }] }); } },
   { key: 'auto', name: 'Autocolor: every region by its orbit', icon: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="9" r="5.5" fill="#f0b65a"/><circle cx="17.5" cy="7.5" r="3.2" fill="#7fb0ee"/><circle cx="16" cy="16.5" r="4.2" fill="#e58aa0"/><circle cx="7" cy="18.5" r="2.3" fill="#8fd39a"/></svg>' }] });   // (autocolor has no options: its slider for the smallest region colored went when the GPU took over the fill, user 2026-12-23: "remove slider"; its colors are the gradient in use)
 // the gradient they stay within is picked on the color panel (one for both)
 // A gradient pressed in the tray is the gradient selected (user 2026-12-23: "clicking on a gradient selects it - so should
@@ -1391,10 +1419,10 @@ const webSw = cgsUI.switches({ el: '#webopts', cols: 4, onToggle: (k, on) => { S
 // key; with no gradient keys in play it is the texture's and autocolor's at once, as before; otherwise (keys in play,
 // radius between them) it is only selected, for the next key made.
 const gradTray = cgsUI.gradientTray({ el: '#gradtray', value: S.pg, onPick: name => { S.pg = name; const f = kfAt('g');
-  if (f) { f.v = name; kfApply('g'); kfRows(); } else if (!(S.adv && S.kf.g.length)) { S.agn = S.ngn = S.aun = name; KFG = null; }
+  if (f) { f.v = name; kfRows(); } S.agn = S.ngn = S.aun = name; KFG = null;
   commit(); gradStrip(); } });
 function syncWeb() { for (const k of ['wf', 'wn', 'auto']) webSw.set(k, !!S[k]);
-  webCtl.wo.set(S.wo); webCtl.wd.set('wda', S.wda); webCtl.wd.set('wdw', S.wdw); webCtl.ns.set(logT(S.ns, NSMIN, NSMAX) * -1 + 1); webCtl.nh.set(S.nh); webCtl.np.set(logT(S.np, NPMIN, NPMAX)); webCtl.nt.set('nt', S.nt); webCtl.nt.set('ng', S.ng); gradTray.ready.then(() => trayShow()); }
+  webCtl.wd.set('wda', S.wda); webCtl.wd.set('wdw', S.wdw); webCtl.ns.set(logT(S.ns, NSMIN, NSMAX) * -1 + 1); webCtl.nh.set(S.nh); webCtl.np.set(logT(S.np, NPMIN, NPMAX)); webCtl.nt.set('nt', S.nt); webCtl.nt.set('ng', S.ng); gradTray.ready.then(() => trayShow()); }
 syncWeb();
 
 // ---- color (view panel): the next color (picker; setting it sets the family), and clear all ----
@@ -1490,6 +1518,7 @@ async function renderVideo(bitrate = 8e6) {
       // fine structure changes abruptly with the radius, whole bands there one frame and gone the next: averaged, they fade.
       const rp = i ? rs[i - 1] : rs[0], nb = rs[i] === rp ? 1 : BLUR;
       rx.fillStyle = BG(); rx.fillRect(0, 0, side, side);
+      view.x = 0; view.y = 0; view.z = 1;              // every frame: the whole disk, whatever has happened to the view meanwhile
       for (let j = 1; j <= nb && !rec.stop; j++) { const tj = performance.now(); rec.clock = (i - 1 + j / nb) / FPS; moveRadius(rp + (rs[i] - rp) * j / nb); if (rec.hi) await hiresWeb(); draw(true);
         rx.globalAlpha = 1 / j; frameTo(rx, side, dpr);
         if (nb > 1 && !rec.hi) { const d = performance.now() - tj; filmMs = filmMs ? filmMs + .1 * (d - filmMs) : d; } }
