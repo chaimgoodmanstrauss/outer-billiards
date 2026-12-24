@@ -135,8 +135,22 @@ it is back. From the word, the steps d_i = w_{i+1} - w_i (mod k), read round the
     key(w) = mix( Σ_i mix(100 d_i + 10 d_{i+1} + d_{i+2} + 1)  xor  n · 2654435769 )      (32-bit, mix a fixed scrambler)
 
 The sum runs over the whole cycle, so the key does not depend on where in the orbit one starts; and it uses only the
-steps between vertices, so orbits that are turns of one another about the table's middle get the same key. The orbit's
-color is the gradient in use read at the place (key mod 2^16) / 2^16, a number from 0 to 1 along the gradient. The
+steps between vertices, so orbits that are turns of one another about the table's middle get the same key: the family's.
+The orbit's color is the gradient in use read at the place (key mod 2^16) / 2^16, a number from 0 to 1 along the gradient.
+
+**Turns of one orbit are told apart, a little** (user 2026-12-23, late, of a ring of regions all one color: "If they are
+colored by orbits, they should be diff. The closely related colors are nice."). The place is moved within a window
+SPREAD = 0.12 of the gradient wide, centred on the family's place (turned back at the gradient's ends):
+
+    place = family's place + SPREAD · ( (a + f) / k  −  1/2 ),   a = (Σ_i w_i) mod k,   f = (mix(g) mod 256) / 256,
+    g = Σ_i mix(1000 w_{i+3} + 100 d_i + 10 d_{i+1} + d_{i+2} + 7919)
+
+Turning the orbit by j vertices adds n j to Σ w_i, so when n and k share no factor the k turns take the k evenly spaced
+places of the window; g, which has the vertices themselves in it, separates what a leaves together. Both are sums over the
+whole cycle (no dependence on the start), and an orbit that a turn carries to itself has the same a and g as its turn,
+as it must. Only the low 16 bits (the place) change; the high bits (strength, width of hues) stay the family's. Checked
+on the heptagon at its first stop (r = 0.54527): the seven period-3 orbits of the ring of heptagons, before all one key,
+get seven places 0.47 to 0.58; whole regions and the per-pixel pass differ in 0.015% of pixels. The
 gradient in use is the one the gradient keys give at this radius, or with no keys the one selected.
 
 **Two ways to the same key.** A whole region (4 px and up) has its word found on the CPU in double precision, and the

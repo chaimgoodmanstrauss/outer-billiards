@@ -17,8 +17,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="https://chaimgoodmanstrauss.com/icons/touch/outer-billiards-180.png?v=4062be70">
 <link rel="icon" sizes="192x192" href="https://chaimgoodmanstrauss.com/icons/touch/outer-billiards-192.png?v=4062be70">
 <!-- og:end -->
-<link rel="stylesheet" href="https://chaimgoodmanstrauss.com/cgs-ui.css?v=2026122302">
-<script src="https://chaimgoodmanstrauss.com/cgs-ui.js?v=2026122302"></script>
+<link rel="stylesheet" href="https://chaimgoodmanstrauss.com/cgs-ui.css?v=2026122401">
+<script src="https://chaimgoodmanstrauss.com/cgs-ui.js?v=2026122401"></script>
 <script src="billiards.js?v=202612222200"></script>
 <script src="lib/mp4-muxer.js?v=5.2.1"></script>
 <style>
@@ -247,6 +247,7 @@ vec3 shade(vec2 c, uint hs, float m) {
 // the same, the noise read at a point of space (a region on a cylinder: see FRAG2, strips)
 vec3 shadeP(vec3 P, uint hs) { if (uFlat > .5) return tint(hs, 0., 0.); P *= 10. * uScale; float sz = 3.7 * float(hs & 1023u);
   return tint(hs, 1.4 * fbm4(vec4(P, sz + uTime)), 1.4 * fbm4(vec4(P.yx + 17., P.z, sz + 40. + uTime))); }`;
+const SPREAD = 7864;   // .12 of the gradient: by eye
 const TINT = `
 vec3 tint(uint hs, float a1, float a2) {
   float h0 = float(hs & 65535u) / 65536., h1 = float((hs >> 16) & 255u) / 255., h2 = float((hs >> 24) & 255u) / 255., h3 = float(mixu(hs) & 255u) / 255.;
@@ -262,6 +263,7 @@ const FRAG = `#version 300 es
 precision highp float;
 uniform int uK, uSteps, uModel, uMode; uniform int uDirect; uniform vec3 uC[10], uL[10], uC2[10], uC3[10]; uniform vec2 uCenter; uniform float uD, uHalf, uFade, uThin, uPx; uniform vec3 uInk; uniform sampler2D uID, uCell; uniform int uCells, uAtStop;
 layout(location = 0) out vec4 o; layout(location = 1) out vec4 o2;   // o2: only the texture's (mode 1), for its second pass
+const int SPREAD = ${SPREAD};                     // how far apart along the gradient (of 65536) orbits that are turns of one another are put
 const float NOISE = 2e-7;                           // a few float32 roundings, relative
 float md(vec3 a, vec3 b) { return a.x * b.x + a.y * b.y - a.z * b.z; }
 ${SHADE}${TINT}
@@ -297,17 +299,17 @@ void tex(vec3 p0, vec3 u, vec3 v) {
   // is no motion at all and has no fixed point; the bigger table's does, close by, and is used there
   vec3 u0 = u, v0 = v, q = p0, qu = u, qv = v, t = p0, tu = u, tv = v, ps, us, vs, qs, qus, qvs, ts, tus, tvs, cen = vec3(0.); bool hit = false, hasCen = false;
   vec3 p = p0, ut = u, vt = v; float zmin = 1e9, m = 1e9, e2 = 0.;
-  int N = 0, last = 0, d1 = 0, d2 = 0, end = -1, n = 0; uint hs = 0u, hs0 = 0u, hsn = 0u, R[5], R0[5], mk = 0u, mk0 = 0u; bool lost = false, full = false;
+  int N = 0, last = 0, d1 = 0, d2 = 0, end = -1, n = 0; uint hs = 0u, hs0 = 0u, hsn = 0u, gs = 0u, gs0 = 0u, gsn = 0u, ws = 0u, ws0 = 0u, wsn = 0u, R[5], R0[5], mk = 0u, mk0 = 0u; bool lost = false, full = false;
   for (int i = 0; i < 5; i++) { R[i] = 0u; R0[i] = 0u; }
   for (int j = 0; j < 6000; j++) { if (j >= uSteps || j == end) break;
     int idx = turnAbout(p); if (idx < 0) { o = vec4(0.); o2 = vec4(0.); return; }   // runs into the table: left white
-    if (j > 0) { int d = (idx - last + uK) % uK; if (j > 2) { uint t3 = mixu(uint(d2 * 100 + d1 * 10 + d) + 1u); hs += t3; mk |= 1u << (t3 & 31u); if ((j & 63) == 63) { mk0 = mk; mk = 0u; full = true; } } d2 = d1; d1 = d; }
+    if (j > 0) { int d = (idx - last + uK) % uK; if (j > 2) { uint t3 = mixu(uint(d2 * 100 + d1 * 10 + d) + 1u); hs += t3; gs += mixu(uint(idx * 1000 + d2 * 100 + d1 * 10 + d) + 7919u); ws += uint(idx); mk |= 1u << (t3 & 31u); if ((j & 63) == 63) { mk0 = mk; mk = 0u; full = true; } } d2 = d1; d1 = d; }
     last = idx; vec3 C = uC[idx];
     // the region's period n: the first time the last 40 vertices are the first 40 again (the point is back in its region,
     // turned or not). The orbit's hash is the sum over those n steps
     for (int i = 0; i < 4; i++) R[i] = (R[i] << 4) | (R[i + 1] >> 28); R[4] = (R[4] << 4) | uint(idx);
-    if (j == 39) { for (int i = 0; i < 5; i++) R0[i] = R[i]; hs0 = hs; }
-    else if (n == 0 && j > 39 && R[0] == R0[0] && R[1] == R0[1] && R[2] == R0[2] && R[3] == R0[3] && R[4] == R0[4]) { n = j - 39; hsn = hs - hs0; hit = true; }
+    if (j == 39) { for (int i = 0; i < 5; i++) R0[i] = R[i]; hs0 = hs; gs0 = gs; ws0 = ws; }
+    else if (n == 0 && j > 39 && R[0] == R0[0] && R[1] == R0[1] && R[2] == R0[2] && R[3] == R0[3] && R[4] == R0[4]) { n = j - 39; hsn = hs - hs0; gsn = gs - gs0; wsn = ws - ws0; hit = true; }
     // (a period read too soon, the first 40 vertices coming round before the region does, as far out where an orbit circles
     // the table: found out at its next round, and looked for again)
     else if (n > 0 && (j - 39) % n == 0 && !(R[0] == R0[0] && R[1] == R0[1] && R[2] == R0[2] && R[3] == R0[3] && R[4] == R0[4])) { n = 0; hasCen = false; }
@@ -350,7 +352,13 @@ void tex(vec3 p0, vec3 u, vec3 v) {
   // sum over however many steps were followed. Now all of these share one key, which never changes: one calm family of
   // colors for everything that runs off or is past following, the noise still varying within it.)
   if (lost || n == 0 || (end < 0 && !hasCen && p.z > 30. * zmin)) { hs = 0x9e3779b9u; hasCen = hasCen && n > 0 && !lost; } else
-  hs = mixu(hsn ^ (uint(n) * 2654435769u));
+  // (user 2026-12-23: orbits that are turns of one another about the table's middle "should be diff", in "closely related
+  // colors": each such orbit's place along the gradient is moved a little, up to SPREAD / 2 either way (turned back at the
+  // ends): by the sum of its word's vertices mod k, which a turn by j adds n j to, so the k turns are spread evenly when
+  // n and k share no factor; and within one such step by gsn, the steps' sum with the vertices themselves in it, which
+  // tells the rest apart. The rest of the key is the family's, from the steps alone)
+  { hs = mixu(hsn ^ (uint(n) * 2654435769u)); int lo = int(hs & 65535u) + ((int(wsn % uint(uK)) * 256 + int(mixu(gsn) & 255u)) * SPREAD) / (uK * 256) - SPREAD / 2;
+    hs = (hs & 0xffff0000u) | uint(lo < 0 ? -lo : lo > 65535 ? 131070 - lo : lo); }
   float h1 = float((hs >> 16) & 255u) / 255., h2 = float((hs >> 24) & 255u) / 255.;
   // ---- the inverse map (user 2026-12-23: "Each region that is in the same orbit should be texture mapped from the same
   // underlying texture: noise ... Only points that are actually in the same orbit should texture inverse map to the same
@@ -847,8 +855,11 @@ function autoStep(ms, coarse, amin = S.autoMin) {
 const TEXMIN = 4, NOCELLS = /[?&]nocells\b/.test(location.search);
 const mixu32 = x => { x = Math.imul(x, 2654435761); x ^= x >>> 15; x = Math.imul(x, 2246822519); x ^= x >>> 13; x = Math.imul(x, 3266489917); x ^= x >>> 16; return x >>> 0; };
 function orbitHash(w, k) { const n = w.length, d = w.map((x, i) => (w[(i + 1) % n] - x + k) % k); let h = 0;
-  for (let i = 0; i < n; i++) h = (h + mixu32(d[i] * 100 + d[(i + 1) % n] * 10 + d[(i + 2) % n] + 1)) >>> 0;
-  return mixu32((h ^ Math.imul(n, 2654435769)) >>> 0); }
+  let g = 0;   // g: the same sum with the vertices in it, which tells apart orbits that are turns of one another (see tex)
+  for (let i = 0; i < n; i++) { const t = d[i] * 100 + d[(i + 1) % n] * 10 + d[(i + 2) % n]; h = (h + mixu32(t + 1)) >>> 0; g = (g + mixu32(w[(i + 3) % n] * 1000 + t + 7919)) >>> 0; }
+  h = mixu32((h ^ Math.imul(n, 2654435769)) >>> 0);
+  const lo = (h & 65535) + Math.trunc(((w.reduce((a, x) => a + x, 0) % k * 256 + (mixu32(g) & 255)) * SPREAD) / (k * 256)) - SPREAD / 2;
+  return ((h & 0xffff0000) | (lo < 0 ? -lo : lo > 65535 ? 131070 - lo : lo)) >>> 0; }
 // A strip (see FRAG2): a region with a word that reaches the circle at infinity. Its way back to itself, M, the word's
 // half-turns one after another, slides it along an axis: M has eigenvalues e^L, 1, e^-L; the 1's vector N is the normal of
 // the axis's plane, the other two (null vectors) the axis's ends. Each copy gets them carried to it. p0: a point of it.
@@ -1256,8 +1267,8 @@ function placeKeys() { const f = r => (r - RMIN) / (RMAX() - RMIN) * 100 + '%';
 const SPMIN = .001, SPMAX = .5;
 // the speed: the kit's arc key (user 2026-12-23: "replace the speed slider with a new ui standard interactive button much like
 // the polygon selector button ... 220 degrees of arc for a track, round slider along it. put to right of play")
+// (its arc .8 as big and its glyph gone, user 2026-12-24: "shrink the track by .8 (same width) remove the middle bit ... change in the outer billiards app too")
 const speed = cgsUI.arcKey({ el: '#speed', name: 'Animation speed', value: 0, fmt: t => (SPMIN * Math.pow(SPMAX / SPMIN, t)).toPrecision(2) + ' radius per second',
-  icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16.500a8 8 0 0 1 16 0"/><path d="M12 16.500l4.500-5.500"/></svg>',
   onInput: t => { S.speed = SPMIN * Math.pow(SPMAX / SPMIN, t); remember(); }, onChange: () => commit() });
 
 function stopPlay() { if (playing) { playing = false; buttons(); commit(); } }
@@ -1316,7 +1327,9 @@ function edgeAt(e) { const k = kleinAt(e); if (!k) return false; const b = cv.ge
   return false; }
 const place = e => { const p = diskAt(e); if (G && Math.hypot(...p) < .9999 && kleinAt(e)) { S.pt = p; } };   // not stored
 const regionAt = k => S.regions.find(g => cellsOf(g).some(c => OB.inCell(c, k)));   // a colored region
-function addRegion(k) { const g = { pt: k, c: { ...S.next }, f: 1 }; S.regions.push(g); rollNext(); return g; }
+// (user 2026-12-23: "when clicking to add colors of solid fill by orbit, should be from selected gradient": with the color
+// panel on gradient, a clicked orbit takes the selected gradient's color at a place picked at random)
+function addRegion(k) { const gr = S.cm === 'grad' && gradNow(), g = { pt: k, c: gr ? { ...rgb2hsv(cgsUI.gradientAt(gr, Math.random())), a: 1 } : { ...S.next }, f: 1 }; S.regions.push(g); if (!gr) rollNext(); return g; }
 // the next color: near the family color, at random (hue within ±0.09, saturation ±0.15, brightness ±0.08)
 const jit = (x, d, wrap) => { const y = x + (Math.random() * 2 - 1) * d; return wrap ? (y % 1 + 1) % 1 : Math.max(0, Math.min(1, y)); };
 // and the family's hue drifts on a little with every color drawn (0.035, a turn in about 29 colors), so colors seldom repeat (user 2026-12-18)
