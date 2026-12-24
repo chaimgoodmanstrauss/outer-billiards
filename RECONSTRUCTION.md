@@ -103,11 +103,136 @@ the user asked for: an animated slider for the radius of the regular polygon tha
   horocycle, and the GPU's single precision turned its orbit to noise, drawn as web. The shader now stops a pixel's orbit
   once the rounding, added up as a random walk (2e-7 · p.z a step), is half a pixel where it began.
 - **Web lines panel** (user 2026-12-22: "a new panel with ? as the icon for now ... we'll try some things out"; then
-  "remove the solid web -- make that the panel icon, and make the others off/on switches working independently"): its
-  key is a piece of solid web (three ranks of arches). Four switches in a choices well, each lit or not by itself, saved
-  with the state (`wf`, `wh`, `wt`, `auto`): deeper (further back) lines **lighter**, **by hue** (red through green to
-  violet), **thinner**; and **autocolor**. Depth is the step of the pixel's orbit at which its nearest line was met, on a
-  log scale (1 at step 2000); done in the shader, so the CPU fallback (no WebGL2) ignores the first three.
+  "remove the solid web -- make that the panel icon, and make the others off/on switches working independently"; then
+  "drop the colored web button; combine deeper lighter/thinner buttons and make the top level web darker for that
+  state"): its key is a piece of solid web (three ranks of arches). Three switches in a choices well, each lit or not by
+  itself, saved with the state: **web by depth** (`wf`: deeper, further back, lines lighter and thinner, the top of the
+  web darker), **texture** (`wn`), **autocolor** (`auto`). Depth is the step of the pixel's orbit at which its nearest
+  line was met, on a log scale (1 at step 2000); done in the shader, so the CPU fallback (no WebGL2) has neither the
+  depth look nor the texture. Hue by depth was tried and dropped.
+- **Congruent copies; texture** (user 2026-12-22: "note that each orbited region is in congruent copies (regions with
+  cyclic symm have smaller fund domains), hence can do some quick inverse-bit-mapping texture maps. For color use some
+  perlin noise as another option on the new subpanel"): the images of a region along its orbit are congruent (each is the
+  last one turned about a vertex), so a picture on one copy can be put on all of them by mapping each pixel back; a
+  region that its orbit brings back turned (cyclic symmetry) has a sector as its fundamental domain. As built, in the
+  web's shader (mode 1, a layer of its own under everything): a pixel is colored by the point of its orbit nearest the
+  middle of the disk, which is the same point for every pixel of that orbit: the inverse map without any bitmap or cell
+  list. The copies match; a region turned by a rational angle shows one sector's picture in each sector, by an irrational
+  one rings. The picture is Perlin noise (four octaves, k-fold symmetric about the table) through a hue wheel. Orbits
+  that run off are left white. A stored bitmap per orbit (a real texture, or a picture of the user's) could use the same
+  map: not built.
+- **Texture, second version** (user 2026-12-23: "the symmetry should not be the symmetry of a shape, but of the orbits
+  that move that shape around. For example, in the center four regions, they are shown with high cyclic symmetry, but the
+  orbit seems to take the entire chunk to the entire chunk. Use a narrower range of hues within any orbit, and vary those
+  ranges significantly across orbits. Make very small regions darker and varied"). The first version read a picture with
+  the table's k-fold symmetry at the orbit's point nearest the middle; that gave a region every turn taking it to itself,
+  whether or not its orbit turns it. Now (shader `tex`): the noise has no symmetry; a pixel's color is the average of the
+  noise at the points of its orbit nearest the middle of the disk (within 8% of the least height on the hyperboloid, the
+  weight falling to nothing at that edge, at most 32 points), a function of the orbit's points alone. So copies match and
+  a region has exactly the symmetry its orbit gives it: none if it comes back unturned, m-fold at a turn of 1/m, rings at
+  a turn that is no fraction (the usual case away from the stops). Each orbit has its own hues: its region's period n is
+  found in the shader (the first time the last 40 vertices turned about equal the first 40), and a hash of the word over
+  those n steps (steps between vertices, in threes, so orbits that are turns of one another match) gives the place of its
+  hue range, the range's width, strength and lightness. Orbits with no period that run far out are left white; with no
+  period but near (long ones), colored from what was read. **Small regions darker**: the first pass also writes each
+  pixel's distance to its region's nearest wall; a second pass (`FRAG2`) climbs from pixel to pixel of the same orbit to
+  the region's inradius, and under about 4.5 px the region darkens, to a darkness of its orbit's own (12% to 60%) at 1 px.
+  **Moving in time** (user 2026-12-23: "have noise vary in time -- a slice of 3d noise"): the noise is a slice of 3D
+  noise drifting .12 of a cell a second; the layer is redrawn as often as costs a third of the time (at most 20 a
+  second), its second pass into a texture that is read back, so the GL canvas keeps the web.
+  "Make the time thing an option on the perlin subpanel": a switch there (`nt`, on by default); off, the slice stays put.
+  "Put a pace slider on the noise option subpanel": `np`, 0.1 to 10 times that drift (log; default 1); the noise has its
+  own clock, added up, so a change of pace does not make it jump, and it stops where it is when the switch is put out.
+  **Default** (user 2026-12-23: "default is pentagon with desert gradient and noise on"): k = 5, the texture on, within a
+  gradient, SandyTerrain (the kit has none named desert).
+  **Dust at the stops** (user 2026-12-23, a phone screenshot, zoomed in at a stop: dusty patches of another colour in the
+  outer regions): the test that a point is back compares its derivatives with their start; they were not kept tangent
+  as the point is kept on the hyperboloid, their rounding far out passed the test's tolerance, and the test went pixel
+  by pixel. Now a second pair `ut`, `vt`, made tangent each step (`ut += md(ut, p) * p`), serves that test and the region's
+  middle; the wall distance keeps the plain pair (the tangent pair is rough while the point is very far out, and darkened
+  and blotched the outer regions when used for it). (Also: a saved state's gradient pick was not read back, a comment having
+  swallowed the line.) Still there: a fine sprinkle in some banded outer regions.
+  **In two steps** (user 2026-12-23: "As an intermediate step in computing the filled regions, work out what a complete
+  polygon looks like as a texture to map back to, if that saves steps, if it's a speedup"): the slow step is the map
+  back (each pixel's orbit followed to the one point where its orbit's picture is read); it depends only on table, view
+  and depth, so it is kept in a float texture (the point, the orbit's hash; `geomKey`), and the picture (`SHADE`: noise at
+  those points, coloured) is made from it in the second pass whenever time, grain, hues or gradient change.
+  Measured (headless, 790×800): a redraw of the moving texture 18–28 ms, was 55–140; the pixels are the same. A change of
+  table costs what it did. Drawing one polygon's picture into a texture of its own was not done: the picture is cheap,
+  the map back is the cost, and finding which copy a pixel is in is that same map. Without `EXT_color_buffer_float`
+  (or with `?direct`) the old single step is used.
+  **The noise tracks the regions** (user 2026-12-23: "have the noise track the regions, maybe the tested point"): noise is
+  read at a point's place relative to the middle of its region (the fixed point of the region's way back to itself,
+  found in the shader from the pixel's point and its two derivatives followed round: `fixedPt`), carried along the
+  orbit, so a region keeps its noise as the radius moves. At a stop the way back is no motion and has no fixed point:
+  there the fixed point for a table 0.03 bigger is used (blended in as the turn goes under 0.003). Orbits with no
+  period found keep the noise's place in the disk.
+  **Outer regions** (user 2026-12-23: "outside regions don't seem to be transformed correctly ... bounded regions seem
+  ok"): a region reaching the edge is passed through once by an orbit on its way out; forward alone, a point and its
+  image further out saw different orbits. Unless the point itself comes back, its orbit is now followed backward too
+  (`turnBack`) and both halves read (16 points each). Such regions have no period, and each its own word, which gave
+  every one its own hues (rainbow bands): a run-off orbit's hash is instead of the set of threes in its last whole 64
+  steps, the same all along it. Run-off orbits are no longer left white. Some speckle remains there (pixels whose
+  orbits are cut off, for precision, at different steps).
+  **Twist**: a slider added 2026-12-23 and removed the same day (user: "remove the twist option entirely and all code about it"); a saved state's `tw` is ignored.
+  Not done: exact agreement of copies for orbits the pixel's orbit covers only partly within the web's depth.
+- **Texture within a gradient; texture or autocolor** (user 2026-12-23: "color grad palette can be used with noise;
+  noise and color toggle -- at most one is on"): the texture's options have their own "stay within a gradient" switch
+  and tray (`ng`, `ngn`): an orbit's place along the gradient is its hash, moved by the noise over the same narrow
+  range (folded back at the ends), with no change of lightness or strength. Lighting the texture switch puts autocolor
+  out and the other way round; a saved state with both keeps the texture.
+- **Symmetry back, and out again** (user 2026-12-23, state k 4, r 0.47357: "this state seems to have put back in the
+  symmetry i asked you to remove"). Two causes, both mended: for a while the shader stopped following an orbit once its
+  period was read, so a region was read at one visit to each copy and the copies round the table, blended by nearness,
+  drew wedges; and once the noise was read from each copy's own middle, those copies read the same noise. Now the orbit
+  is followed to the web's depth, and each copy reads its own slice of the noise (by where its middle is).
+- **Table color** (user 2026-12-23: "make color of central polygon editable by clicking on it puts current color"): a
+  click on the table puts the current color on it, every time (before, a second click took the color off); press and
+  hold still opens the picker on it. Undo brings the green back.
+- **Model panel; color panel** (user 2026-12-23: "move gradient subpanel and color picker panel to a new color panel;
+  move the model toggle of the color panel to a new panel"): the old view panel is split. Model: the two disks. Color:
+  the picker, clear all, and the kit's gradient tray. There is now one picked gradient (`agn`) for both the texture and
+  autocolor; each keeps its own "stay within the gradient" switch (`ng`, `ag`) among its options (`ngn` is gone).
+- **Texture, third version: a strict inverse map** (user 2026-12-23: "I think you messed everything up. Each region that
+  is in the same orbit should be texture mapped from the same underlying texture: noise. The options apply to that base
+  texture. There are regions that have more symmetry as shapes than they do under the orbits of this map. Only points
+  that are actually in the same orbit should texture inverse map to the same spot on the input texture"; then "not
+  everything -- everything else looks ok"). **This replaces the averaging of the second version** (the nearest points,
+  weighted; each copy its own slice): no averaging, no blending. Every point of an orbit is sent to one point of it and
+  the noise is read there only. Which point: the orbit is walked from as far back as it was followed forward, then
+  forward; of its points, the one in the copy of the region whose way in (the last 40 vertices turned about) is least,
+  one whole copy that all the orbit's points agree on; of the points in that copy (several when the region comes back
+  turned), the one nearest the middle of the disk. So a region that comes back unturned shows plain noise, whatever its
+  shape's symmetry; turned by 1/m, one sector's picture m times (seams between sectors are the fundamental domain's
+  edges); turned by no fraction, rings, with fine radial streaks (finitely many visits). Regions with no middle found
+  (the outer ones): the orbit's point nearest the middle of the disk, both ways along the orbit. The options (scale,
+  time, hue range, gradient) act on the one noise read at that point. Hash, period, middle (`fixedPt`), the dark
+  small regions and the run-off hash are as before.
+- **Test point; rings read directly** (user 2026-12-23: "the test point used should track with the region, and the noise
+  track with the test point, updating the point as necessary. The hyperbolic center of a region is a good tester"): every
+  region's noise is read as seen from a test point that moves with the region. A region with a way back to itself: its
+  middle (the way back's fixed point; at a stop, where the way back is no motion, midway between the middles for tables
+  0.03 bigger and smaller, so it does not shift through a stop). A region an orbit only passes through: the vertex the
+  point is next turned about. A region that comes back turned and whose points never come back is read along one ray
+  from its middle at the point's distance out: rings, exact, no walking and no streaks. The walk to the one point is
+  now only for regions whose points do come back (at stops: plain noise, or sectors) and for the passed-through ones.
+- **Option shows the whole orbit** (user 2026-12-23, k 5, r 0.5: "There are five circular regions near the central
+  pentagon. When I opt-mouse over them, I see one copy of the mouse point in each region. If those orbits continue, show
+  them. If they do not, the texture mapping is incorrect"): they continue. Each time round, the disk comes back turned
+  (which is why it is round, and why its texture is rings); Option had been made to stop at the first way back (one dot
+  a region, 2026-12-19). It now goes on until the point itself is back, or 3000 dots.
+- **Option always shows the mouse's orbit** (user 2026-12-23: "remember that opt shows orbit of mouse; this should always
+  be so if mouse is over the disk, regardless of state"): the Option and Shift keys are heard in the capture phase and
+  read again from every mouse event on the view, so a focused control or a key pressed elsewhere can't lose them. Still
+  not drawn into a video being saved, nor over the table (no orbit there).
+- **Options of the switches** (user 2026-12-23: "some of these buttons can pop out a panel with some options when they
+  are selected ... Make some options for perlin (scale, range of hues on a slider ... Staying within a gradient is to be
+  a subpanel option for the color cells toggle"): the web lines switches are the kit's `cgsUI.switches`; a lit switch's
+  options show under the well, its icon staying in the well. Texture: scale (`ns`, first .25 to 4, then .1436 to 1.587: "on grain size slider, cut off bottom 1/3, add another 1/5 on right"; right = bigger features) and
+  range of hues within an orbit (`nh`, 0 to 1, default .3). Defaults (user 2026-12-23: "default is just a little more range, enough to see but not distract, on the perlin noise. default grain is 1/2 current size"): the hue range a third wider than first built, the grain half its size (both in the shader's constants, so saved states follow). Autocolor: the smallest region (was a pop-up) and a switch
+  "stay within a gradient" (`ag`), whose option is the kit's tray of preloaded gradients (`agn`, the gradient's name; the
+  list is `ui-kit/cgs-gradients.js`, Mathematica's ColorData gradients, to be edited down with
+  `private/gradient-editor`): an orbit's color is then the gradient at its hash.
 - **Autocolor** (user 2026-12-22: "colors all regions by orbit above some reasonable threshold (for these can pop up some
   little sliders on their own ui standard pop up subpanels)"): every periodic region at least `autoMin` px wide (default 12,
   4 to 80; unzoomed, Klein) is filled, with all its images, one color to an orbit: the hue is a hash of the orbit's word
@@ -117,6 +242,16 @@ the user asked for: an animated slider for the radius of the regular polygon tha
   animation -- but it may need to be coarser on screen animation, higher for save (see web-depth)": while the radius
   moves on screen, regions twice as wide, grids to 48, 8 ms a frame, orbits already found carried over by their words;
   at rest the full search; for a saved video every frame is searched to the end (up to 2.5 s, 8 s high res).
+  "Autocolors need to persist just like chosen ones": an orbit once colored stays colored as the radius moves, found
+  again by its word each frame, and is dropped only as a chosen region is (gone, under 3 px, at the edge); the least
+  size is only for finding new ones (a change of the least size starts over). Long-period orbits (hundreds of steps) do
+  not survive even 0.001 of radius: their words stop closing up, so those come and go; short ones (the big disks) stay.
+  "Make the colors shift considerably more" (asked which: the texture and autocolor): the texture runs over more than two
+  turns of the hue wheel, strong, light to dark; an autocolored orbit's strength and lightness, as well as its hue, come
+  from its hash.
+  "In animation when color all option is selected, fill in newly appearing or newly enlarged regions as needed": while
+  the radius moves the grids are gone on with from frame to frame (not begun again), at least 3 ms a frame whatever the
+  carried orbits took, and regions found between a third of the least size and it are looked at again every frame.
 - **Animation** (stop/go beside the radius slider and in the File panel, Space): the radius sweeps up and down at the speed set by the speed slider under the radius slider (log scale, 0.001 to 0.5 per second, default 0.25; saved with the state) and holds 0.9 s
   at each stop.
 - Leopard layout from Dummy Display: title over the view, panels Polygon (sides 3–10 as beads, with the current polygon drawn to their left; radius slider with a radius glyph, start and stop keys (brackets) above it and stop ticks under it; go button beside the speed slider), Model (Poincaré / Klein), File (save PNG with state, load, undo, redo, erase the colours, stop/go, record,
@@ -193,3 +328,79 @@ the user asked for: an animated slider for the radius of the regular polygon tha
 
 - Sides: the kit's polygon dialer (`cgsUI.dialKey({ polygon: true })`), the picked polygon inside the circle.
 - The radius panel's key is the play glyph (`cgsUI.icons.go`); the reverse button is one left-right arrow with a stop bar past each tip.
+
+**One colour key to an orbit (2026-12-23).** User: "regions that would be colored the same way in the solid color are shown in different noise colors -- these should match, and color be the same for all points in a given orbit." The orbit's hash went on adding steps after the region's period had been read (up to the point's own way back, plus 42), so it depended on where in the orbit the pixel began: regions of one orbit got several hues. Now the hash is frozen when the period is read (`hsn`). Also: a period read too soon (the first 40 vertices coming round before the region does) is found out at its next round and looked for again; and an orbit is taken to run off to infinity only if its point did not come back and its region has no middle. Checked against the solid colour's orbits (autocolor's list, the hash texture read at each region's middle, 6 tables): every orbit with a word under about 60 steps has one hash. What is left: small far regions of long orbits (hundreds of steps) that single precision cannot follow to the end (`lost`) or whose period is past the depth.
+
+**Flashes in a saved video; background, edge color, saving (2026-12-23).** User, of a video saved at 12:35: "some color flashes many times, already within the first minute ... What are these, see about getting things to be smoother." Three things: (1) the orbit hash bug above (fixed 13:03, after that video); (2) orbits that run off, are past following, or whose period is past the depth had a hash that changed with the radius: all now share one constant key; (3) near the rim the web's own fine structure changes abruptly with the radius (at depth 400 whole bands of big regions are there at one radius and a dense web 1e-4 further on, e.g. pentagon near r = 0.5015): real, so the video now averages `BLUR` = 3 pictures into each frame, at radii spread over the step (three times the drawing per moving frame). Decisions the same day: the background is dark (`#17181c`) and a click off the disk puts the current color on it (`S.bg`); a click within 4 px of a wall between two regions each at least 30 px wide puts the current color on the web (`S.ec`); clear all puts both back; a video is always of the whole disk, centred, whatever the view's zoom (the view is put back after); save picture and record each ask first, in a pop-up menu, how much to compress (picture: PNG lossless, JPEG .95, JPEG .8; video: 60, 25, 8, 3 Mbit/s; it was 8, always lossy as H.264 is); saved pictures now include the background (they were clear around the disk); web by depth has an option, the web's opacity (`S.wo`), applied while that switch is lit.
+
+**Color drops; depth toggles (2026-12-23).** User: "put a color drop button on the subpanels for each of the color options; this picks up the current color selection (color for one thing or palette for lots)"; "on the edge depth button put back depth opacity/line width toggle". Each of the three option subpanels has a drop button: web by depth, the current color onto the web (`S.ec`); texture and autocolor, the gradient now picked on the color panel, each keeping its own from then on (`S.ngn`, `S.aun`; picking a gradient on the color panel no longer changes them by itself; an older state's one gradient serves both). Web by depth's subpanel also has two switches, deeper lines lighter (`S.wda`) and thinner (`S.wdw`), both on by default.
+
+**Later the same day (2026-12-23).** A gradient picked on the color panel changes the texture and autocolor at once again, drop pressed or not (user: "Picking a gradient on the colour SHOULD change the texture or autocolor whether or not I press that option's drop"): a pick sets `agn`, `ngn` and `aun` together. The picture is always a PNG, no menu (user: "make image always lossless, no option"); the video menu shows each option's largest file size, bit rate x length (user: "On vid show size for each option"). Speckled patches in the outer regions (user, of the video at 12:10: "can see some numerical instability in some spots"): for an orbit that only passes through, the walk back to find its point nearest the middle went as far out as the orbit had been followed forward, and a walk far out and back loses more than the noise's grain in single precision. It now stops going back once it is 30 times further out than the nearest point seen and still going out. (Tried first and dropped: drawing the read point in toward the test point by an error estimate; it flattened the regions or made steps.)
+
+**The video's texture clock (2026-12-23).** User, of the video near 13:30: "it looks like the frame rate stutters. No need to put that in the recorded video -- it should be saved smooth." The frames were evenly timed (30 a second exactly); what stuttered was the moving texture, whose clock was the wall clock: in a video it moved by however long each frame took to draw, and stood still through the 0.9 s holds at the stops. While recording, the clock is now the film's (`rec.clock`, a thirtieth of a second a frame, each sub-picture its share), and the texture is redrawn in every frame, holds included. The holds at the stops themselves stay, as in the animation.
+
+**Color keyframes (2026-12-23).** User: "in the animation palette, add the ability to add keyframes for the color or gradient." A keyframe (`S.kf`: `{ r, g, bg, ec, tc }`) holds, at a radius, the gradient (its name, or 17 stops if it was itself a mix) and the colors of the background, the web and the table. With any set, every move of the radius (slider, animation, video) sets those to the mix of the two keyframes about it (RGB, straight line in r; outside them, the nearest one's); the mixed gradient is `KFG`, used by texture and autocolor alike. Colors changed by hand stay until the radius next moves. One button on the animation panel (diamond): off a keyframe it adds one from the colors now showing; on one (lit) it takes the changed colors, or removes the keyframe if nothing was changed. Keyframes show as diamonds on the stops' line under the radius slider, filled from their gradient; a press on one goes to its radius; the slider snaps to them as to stops. Clear all colors removes them. My choices, not asked for in so many words: what a keyframe holds, the one button's three uses, the marks, the snapping.
+
+**Whole regions for the texture (2026-12-23).** User, of speckle where the web lines up at a stop: "If these regions were computed as wholes, then textured, this wouldn't appear"; then "yes, build the whole-region texture". The first pass asks each pixel alone how its region comes back, which at a stop is a rounding-sized number against a tolerance. Now autocolor's finder (`autoStep`, with `TEXMIN` = 4 px; texture and autocolor are never on together) finds whole periodic regions in double precision, and for each orbit `texOf` works out once: the first pass's own hash from the word (`orbitHash`, the same sums), each copy's polygon, middle and turn onto the one copy read (least last-40-vertices, the first pass's choice), and how the region comes back (as is; turned, m times round: one sector's picture in each, folded toward the disk's middle as the first pass picks its nearest point; or never the same way: rings). `texCells` draws the copies' numbers into a canvas (`idCv`; a 2 px line rubbed out along every wall, since a fill's soft edge mixes numbers) and their data into a float texture; `FRAG2` reads a pixel's copy and works out its point from its offset from the copy's middle (a Möbius map, so no large numbers cancel). Pixels in no copy (the fine web, regions that run off, copies under about 2.4 px) keep the first pass's answer; the first pass skips pixels that are in one. `?nocells` in the address turns it off. Checked against the old picture: generic tables agree but for 0.1 to 0.4% of pixels; at the pentagon's right-angled stop the tiles are clean to the rim where the old picture had rings. Cost: a video frame about a quarter longer (40 ms of finding a frame); the animation the same. Not done: regions found by their unzoomed size, so zoomed in, a region big on screen but under 4 px unzoomed is still the first pass's. User the same hour: "for the polys with high rotational symm, just presume it is a radial gradient ... if that gives a speed up": it gives none here (a sector's fold costs nothing in the second pass), so not done.
+
+**Also 2026-12-23.** The video menu's first line is how long the video will take to make (user: "give a time estimate based on watching the app animate on the users computer"): from the last video's measured time a picture, else the animation's watched frame time scaled by depth, else one picture timed on the spot. While a video is made the radius slider follows it (user: "while saving show animate slider moving"). The radius slider's knob is a thick upright line, 6 by 18 px (user: "Make that slide icon a thick line"; "vertical, right height").
+
+**The record button while recording (2026-12-23).** User: "instead of disappearing the camera icon, make it a progress bar on top, hovering produces a stop icon on top of the bar, click cancels, goes back to icon." While a video is made the button keeps its icon, with a progress bar along its top; under the pointer the icon gives way to a stop square; a press cancels the recording and nothing is saved (before, a press ended it early and saved what was done), and the button is the icon again. The button is built once per recording and only the bar's width changes after: redrawn under a press, the press was lost.
+
+**Whole regions: only the trustworthy ones (2026-12-23).** User, of a square at r = 0.1895 (state pasted 18:22): "whatever is happening here is totally wrong". A sliver at the rim reaching the circle at infinity had been taken for a periodic region 1028 steps long; carried round by matrices too large to keep it, its copies came out as huge polygons drawn over everything. `texOf` now refuses a region that reaches infinity, one whose middle does not come back to itself after its word, and any copy whose size is not what its place in the disk says (`bad`). Self-check added to my tests: every copy's number in the index picture, read at its middle, is its own (8 tables: none wrong on 6, 22 of 4496 and 12 of 433 on two, small copies overlapped by a neighbour; not chased).
+
+**Cone-point orbifold noise (2026-12-23).** User: "make an agent to make the rotational patterns seamless -- design a cone point orbifold version of the noise to accomplish this. Make a note about how you do this, the math."
+
+*The problem.* A region of the web comes back to itself, after its period, turned about its middle by some angle. If the turn is 2πa/m (a prime to m, m ≥ 2), the region's points come back to themselves only after m periods, and the orbit's one picture, carried to the region, must have m-fold rotational symmetry about the middle. Until now that was done by folding: the angle about the middle was reduced into one sector of width 2π/m, and plain noise read there. Each sector then showed the same piece of noise, but along the sector edges the two sides came from opposite edges of that piece, which have nothing to do with one another: seams.
+
+*The cone.* The region modulo its turn is an orbifold with one cone point of order m: metrically, a cone of angle 2π/m. Write (r, θ) for polar coordinates about the middle; the cone is the sector 0 ≤ θ ≤ 2π/m with its two edges glued. A flat cone of angle 2π/m < 2π sits in R³ isometrically as a right circular cone: at distance r from the apex its circle has length 2πr/m, so radius r/m, so the half-angle α has sin α = 1/m. A function on R³, restricted to that cone, is a function on the orbifold: pulled back to the region it is the same m times round (it depends on θ only through mθ), it is continuous (the map to the cone is), and the map is a local isometry away from the apex (|dP| = |dc|), so noise of a given grain in R³ gives noise of that same grain in the region, not stretched in any direction. No seams, because there is no cut: the sector's edges are glued on the cone before the noise is read.
+
+*Which cone.* The cone is placed touching the plane of the region along one ray, e₁ = (0.6, 0.8): the plane rolled up m times round with that ray held still. With e₂ = (−0.8, 0.6) in the plane, e₃ out of it, and θ measured from e₁, the cone's axis is A = cos α e₁ + sin α e₃, and with B = sin α e₁ − cos α e₃ (unit, perpendicular to A) and C = e₂,
+
+    P(r, θ) = r [ sin α (cos mθ B + sin mθ C) + cos α A ]
+            = r (sin²α cos mθ + cos²α) e₁ + r sin α sin mθ e₂ + r sin α cos α (1 − cos mθ) e₃ .
+
+Checks: |P| = r; ∂P/∂r is a unit vector; |∂P/∂θ| = r sin α · m = r, perpendicular to ∂P/∂r: so the first fundamental form is dr² + r² dθ², the plane's. P(r, θ + 2π/m) = P(r, θ). The two limits are the two cases the code already had, which is why this placing was chosen over the more obvious one with the axis out of the plane:
+- m = 1 (α = π/2): A = e₃, B = e₁, and P = r (cos θ e₁ + sin θ e₂) = c, the point itself: the plain noise of a region that comes back unturned.
+- m → ∞ (α → 0): P → r e₁: the noise read along one ray at the point's distance out, which is what was already done for a region that never comes back the same way round (an irrational turn; its orbit fills circles about the middle): rings. |P − r e₁| ≤ 2r/m.
+So one family of cones covers all three kinds, and a kind 1 region and a ring are read exactly where they were before.
+
+*Time, and the orbit's offset.* The noise had three coordinates already: (c, s), s = an offset of the orbit's own (so orbits don't share a picture) plus the time. The cone uses up the third dimension, so s needs a fourth: the noise is read at (P, s) in R³ × R. Putting s along a direction of R³ instead (the cone's axis, say) would be cheaper, but any motion of a cone through three-dimensional noise has a part along the cone's surface, and the picture would be seen to slide (towards or away from the middle, for the axis; and a ring would run inward instead of changing where it stands). With s a coordinate of its own, each point of the cone stays put and the picture changes in place, as it always has.
+
+*The four-dimensional noise* (`perlin4`, `fbm4` in `SHADE`) is the three-dimensional Perlin noise with one coordinate added, built so that its slice z = 0 IS the old noise, not merely like it: a lattice corner with z = 0 gets the old gradient in (x, y, s) (and one more component, which is multiplied by z = 0), and the corners of the layer above have weight 0 there; the octaves are not shifted in z. So `fbm4(x, y, 0, s) = fbm(x, y, s)` identically (checked in a double-precision copy: difference exactly 0), and the shader simply calls the old three-dimensional noise when m = 1 or the region is a ring (half the work), the four-dimensional one only for 2 ≤ m ≤ 255. A turn of order past 255 is drawn as rings (|P − r e₁| ≤ 2r/m: under a hundredth of r). In the same copy the cone noise has the same spread of values and the same mean slope as the plain noise to within 4% (m = 2 … 50), and |dP|/|dc| = 1.
+
+*The apex.* The cone is not smooth at its point, and neither is the picture at the region's middle: near it the noise is nearly linear in P, so the picture is N₀ + r (g·A cos α + sin α (g·B cos mθ + g·C sin mθ)): continuous, with a crease at one point (a small m-lobed dimple or peak), where a smooth m-fold symmetric function would be flat. It is one point, and the lobes' share falls off as 1/m.
+
+*Flat for hyperbolic.* The region is a piece of the hyperbolic plane and its turn a hyperbolic rotation. As everywhere in the texture, the point is taken in the Poincaré disk centred on the region's middle (c: the middle moved to 0 without turning), and that disk is treated as flat: r = |c|, θ = arg c. The hyperbolic rotation about the middle is then exactly the Euclidean rotation of c, so the symmetry is exact; what is approximate is only the grain, which in hyperbolic terms grows coarser away from the middle by the disk's factor 2/(1 − |c|²), the same for every kind of region, as before. (A cone of the hyperbolic metric, K = −1, does not sit in R³ as a round cone.)
+
+*In the code.* `shade(c, hs, m)` takes m (1, m ≥ 2, or −1 for rings) and does all three cases; nothing else knows about the cone. Second pass, whole regions: the record's kind (`t0.w`) goes straight to `shade`; the fold is gone (the record's `beta`, the fold's direction, is still written, and not read). First pass: where a pixel's point comes back, m is its own period over its region's (`end − 41` over `n`, when that divides and the region's middle is known), and goes to the second pass in the first texture's third channel, above the 16 bits of the hash's low half (a float holds 24 bits whole; m = 1 leaves the channel as it was); `?direct` calls `shade` with it on the spot. Rings in the first pass are still made there (c = |c| e₁, m = 1), the same ray as the cone's limit, so the two paths agree. The first pass still takes, of the orbit's m points in the copy read, the one nearest the middle of the disk; on the cone all m read the same noise, so the choice no longer shows.
+
+*What the two paths still don't agree on* (as before this change, and for the same reason the whole regions were made): at a stop, and for periods past the steps followed, the first pass often cannot tell that a point has come back, and draws such a region as rings, whatever its true m; `?nocells` shows it. Whole regions, found in double precision, get their true kind.
+
+*Measured* (790 × 800 px, pictures before and after): colour step across the old sector edges, 3 px apart, in the big turned regions: triangle at r = 0.4096, m = 3: 8.5 → 2.1 (elsewhere in the same regions 2.5); square at r = 0.65848, m = 3: 45 → 6.5 (elsewhere 7.3); hexagon at r = 0.88137, m = 2: 9.4 → 2.7. Kind 1 regions and rings: the same pixels to within 1 level of 255. `noisePass`: no slower within the timing's scatter (second pass alone 11–16 ms before, 11–13 ms after).
+
+**Keyframes take edits at once (2026-12-23).** User: "when a color key is selected (or slider is there) when color or gradient is selected, update the key, so that it can be edited." With the radius on a keyframe, any change of gradient or of the background's, web's or table's color goes into that keyframe at the next commit (`kfKeep`), no press needed; the keyframe button there only removes it. On a keyframe the colors are that keyframe's exactly (not a mix a hair off it).
+
+**Saved pictures and videos are framed on the disk (2026-12-23).** User: "make sure that the entire disk is centered and visible, with a .03 diameter margin, in the saved images and video, regardless of the window." Both are now a square about the disk, the whole disk mid-frame with .03 of its diameter of background all round (`FRAME`, `frameTo`), whatever the window's shape, the zoom or where the view was moved to. A picture saved while the view is zoomed or moved is drawn again whole for the save (at the web's first depth, 400, not the finer web the still view works up to) and the view put back. Before: the picture was the whole window as it stood; the video had no margin. Measured in four windows (wide, tall, phone at 3x, zoomed and moved): the four margins equal, .027 to .029 of the disk's width as drawn with its outline.
+
+**Keyframes: drag and delete (2026-12-23).** User: "make keys draggable; delete key removes selected key." A keyframe's mark under the radius slider is dragged along it to change its radius (snapping to stops within 6 px, as the slider does; never onto another keyframe); the radius follows it, so the picture shows that keyframe's colors as it moves. The selected keyframe is the one the radius is on (a press on a mark goes to it; its mark is ringed in the accent color); Delete or Backspace removes it, when no field has the keys.
+
+**Keyframe gradients always win (2026-12-23).** User: "animation gradient always overrides any gradient on the noise subpanel"; asked whether that was wanted or the trouble, the user chose: wanted, and at all times (also right after loading and after the texture's drop), adding "right now it doesn't update even when the radius changes, so far as I can tell" (not reproduced: in my test the texture follows the keyframes as the radius moves; what I did find is that a loaded state showed its own saved gradient until the radius first moved). Now: a loaded state shows its keyframes' colors at once; and with keyframes set, off a keyframe a gradient picked on the color panel or dropped on a subpanel does not hold (every commit puts the keyframes' gradient back). To change the gradient there: add a keyframe, then pick. The other keyframed colors (background, web, table) still stay as changed until the radius next moves.
+
+**The tray shows the keyframe's gradient (2026-12-23).** User: "highlight selected gradient when keyframe selected." With keyframes set, the gradient tray's lit strip follows the radius (`trayShow`): on a keyframe, that keyframe's gradient; between two keyframes of different gradients the gradient in use is a mix, and no strip is lit.
+
+**The video's title (2026-12-23).** User: "on the animation, begin and end with the title, fading in or out." Taken as the saved video (the live view has the title over it already; say if the live animation was meant). A video now opens on its first picture held a second with the title on it (top left, white, as the app's title), the title fading out over the next second as the radius sets off; at the end it fades in over the last second of movement and the last picture is held a second (`TITLE_HOLD`, `TITLE_FADE`, `titleTo`; the two held seconds are part of `recRadii`, so the length, size and time estimates count them).
+
+**Coarser noise where the orbits are discrete (2026-12-23).** User, of the square at its 4.7.4.7 stop (r = 0.72454, state pasted 19:23): "the cone pt perl noise isn't yet right ... it is mathematically right, but not what I want: much coarser, but with recognizable variation in the pattern. When reaching these moments in the animation, perhaps increase the grain size substantially." In a region that comes back the same way round after m turns (m >= 2, both passes, in `shade`) and in a whole region that comes back unturned (the plain tiles of a stop, in `FRAG2`), the noise is read `CONE_GRAIN` = 3 times coarser. Tried at 6: a tile is then smaller than one feature of the noise and comes out nearly plain, the variation gone. Rings and regions that run off keep the grain as set. It switches at the stop itself, where the animation holds.
+
+**Three lines of keys, basic and advanced (2026-12-23).** User: "make the colors (always solid) of the central polygons and the web both be key framable too. To do this, make a toggle between 'basic' slider (just start and stop) and the 'advanced' one; the advanced one can take keys for those three color (regions, web, center) make simple little icons to go to the left of each row of keys; this is all in its own subpalette." This replaces the one line of keyframes (each a gradient and colors together) and its diamond button. On the animation panel a kit switch (`kfSw`, `S.adv`): off is basic, the slider with its start and stop keys and nothing else; lit is advanced, and its subpanel under the well holds three rows: the regions' gradient (`S.kf.g`), the web's color (`S.kf.w`), the center polygon's color (`S.kf.c`). Each row: a little icon, then its line of keys along the radius with a mark where the radius is. The icon adds a key at this radius from what is showing now, or on a key removes it; a key's diamond (in its own color) is pressed to go to it and dragged to move it; Delete removes the key the radius is on, of the row last touched; on a key, a change of that row's color or gradient goes into the key at once. Each row is mixed on its own between its two keys about the radius; a row with no keys leaves its color alone. In basic the keys are kept (and saved) but nothing follows them. The background is no longer keyed (not among the three); an older state's keyframes are read into the three rows, their background colors dropped. My choices: keys kept but idle in basic; the mark of the radius on each row; an old state with keyframes opens in advanced.
+
+**Double click clears a row (2026-12-23).** User: "double clicking on the row icons erases all the key frames; these are independent on the rows." A double click on a row's icon removes all of that row's keys and leaves the other two rows alone (the two single clicks it begins with add and remove a key, or the other way, and cancel).
+
+**Seamless texture for the regions that reach infinity (2026-12-23).** User: "can you make a seamless perlin texture for the non-compact regions that meet infinity and seem to have discrete orbits? Make a doc about these seamless textures." The doc is `SEAMLESS-TEXTURES.md` (the cone and the cylinder, the math, what is approximate, what was checked). The outer regions with a finite word come back slid along an axis (their way back is a translation, trace over 3: pentagon at r = 0.5, a 25-letter word, L = 2.47), so modulo that they are cylinders: `stripOf` finds the axis and its ends for every copy, and `FRAG2` reads the noise on a cylinder (kind -2), round by the place along the axis, along by tanh(d/2) of the distance from it. Girth L/12, by eye: at the isometric girth the regions were speckle near the rim. These are whole regions like the others; `?nostrips` turns them off. Not handled: the last stop (a parabolic way back), and copies carried by matrices with entries over 3000 or under about 2.4 px, which keep the older picture with its seams. First tried and found wrong for these: taking the way back as a turn about a point inside the table (`turnCentre`, still used if a region's way back is such a turn; none met in tests).
+
+**A color chosen goes into the selected key; the gradient strip (2026-12-23).** User: "same thing on all keys as for the gradient fill: when color updated, so is selected key. Also when a gradient is selected from palette, show the gradient in the color panel, and allow selection from it, by clicking"; then "dragging or releasing". (1) With the radius on a key of the web's row or the center's, and that row the one last touched (its key pressed, or its icon), a color chosen on the picker or from the strip is that key's at once (`colorToKey`), and shows on the web or the center as it is chosen. Off a key, or with the gradient row last touched, a color chosen only sets the current color, as before. (2) The gradient in use is shown on the color panel as a strip under the picker (`#gradpick`, `gradStrip`; between two gradient keys it is their mix); a press on it, a drag along it or letting go on it takes the color at that place as the current color.
+
+**A chosen color is held for the next key (2026-12-23).** User: "allow some persistence in color selection so can move from key in noise, get color from grad, then click on key in poly putting in color." A color chosen (strip or picker) that went into no key (no web or center key selected, as when a gradient key is) is held for 30 s (`held`, `HOLD_MS`): a press on a key of the web's row or the center's within that time puts it in that key, and holds it as long again for the next; a key added with those rows' icons takes it too. A color that did go into a selected key is not held, so pressing on to another key does not paint it. No mark shows that a color is held (not asked for).
+
+**Keys by double click; trashcan on the row icon (2026-12-23).** User: "double clicking on a point on key timeline puts key there with selected color or palette as appropriate. double clicking on a key deletes it. hover over icon on left brings trashcan icon, erases all on that row." A double click on a row's line puts a key there (snapping to stops) and takes the radius to it: the gradient now picked for the gradient row, the current color (the picker's) for the web's and the center's. A double click on a key removes it (caught as two presses on the same key within 0.4 s, since the browser's own double click does not arrive: the mark is drawn again between the presses). A row's icon, under the pointer, shows a trashcan when the row has keys, and a press empties that row only. This replaces the icon's earlier uses (a press added or removed a key at the radius; a double click emptied the row). A single press on a key still goes to it, and a drag still moves it.

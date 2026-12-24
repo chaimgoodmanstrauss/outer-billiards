@@ -17,22 +17,53 @@
 <link rel="apple-touch-icon" sizes="180x180" href="https://chaimgoodmanstrauss.com/icons/touch/outer-billiards-180.png?v=4062be70">
 <link rel="icon" sizes="192x192" href="https://chaimgoodmanstrauss.com/icons/touch/outer-billiards-192.png?v=4062be70">
 <!-- og:end -->
-<link rel="stylesheet" href="https://chaimgoodmanstrauss.com/cgs-ui.css?v=2026122103">
-<script src="https://chaimgoodmanstrauss.com/cgs-ui.js?v=2026122103"></script>
+<link rel="stylesheet" href="https://chaimgoodmanstrauss.com/cgs-ui.css?v=2026122301">
+<script src="https://chaimgoodmanstrauss.com/cgs-ui.js?v=2026122301"></script>
 <script src="billiards.js?v=202612222200"></script>
 <script src="lib/mp4-muxer.js?v=5.2.1"></script>
 <style>
   /* app-only: the view (the notebook's gray background) and the sliders. Every other control comes from cgs-ui.css. */
-  .cgs-stage { background: #8a8d94; }
+  .cgs-stage { background: #17181c; }   /* dark (user 2026-12-23: "make dark background"); a click on it puts the current color there (S.bg) */
   #view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
   .ob-slider { margin: 4px 0 12px; }
   .ob-slider input[type=range] { width: 100%; margin: 6px 0 0; accent-color: var(--cgs-accent); }
-  .ob-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  /* the record button while a video is made (user 2026-12-23): its icon stays, a progress bar along its top; under the
+     pointer the icon gives way to the stop icon, and a press ends the recording */
+  #rec { position: relative; }
+  #rec .ob-prog { position: absolute; left: 6px; right: 6px; top: 5px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--cgs-text-muted) 35%, transparent); overflow: hidden; }
+  #rec .ob-prog i { display: block; height: 100%; background: var(--cgs-accent); }
+  #rec > * { pointer-events: none; }
+  #rec .ob-ico { display: contents; }
+  #rec .ob-stop { display: none; }
+  #rec.ob-rec:hover .ob-stop { display: contents; }
+  #rec.ob-rec:hover .ob-ico { display: none; }
+  /* the radius slider's knob: a thick upright line (user 2026-12-23: "Make that slide icon a thick line"); its box stays the
+     native 16px wide, so the keys and ticks still line up with it */
+  #radius { -webkit-appearance: none; appearance: none; height: 18px; background: transparent; }
+  #radius::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--cgs-text-muted) 45%, transparent); }
+  #radius::-moz-range-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--cgs-text-muted) 45%, transparent); }
+  #radius::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 18px; margin-top: -7px; border: 0; border-radius: 0; background: linear-gradient(var(--cgs-accent) 0 0) center / 6px 100% no-repeat; cursor: ew-resize; }
+  #radius::-moz-range-thumb { width: 16px; height: 18px; border: 0; border-radius: 0; background: linear-gradient(var(--cgs-accent) 0 0) center / 6px 100% no-repeat; cursor: ew-resize; }
+  .ob-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+  .ob-radius ~ .ob-row #speed, .cgs-pbody .ob-row #speed { flex: 1 1 140px; min-width: 140px; }   /* with the keyframe button in the row the speed slider goes to a line of its own on a narrow panel */
   .ob-row .ob-slider, .ob-radius .ob-slider, .ob-row #speed { flex: 1; min-width: 0; margin: 0; }
   .ob-row .cgs-ib { flex: none; }
-  .ob-autopop { width: 200px; padding: 6px 10px; }   /* the autocolor size slider, in the kit's pop-up */
   /* stops (interior angle π/n, or the polygon tiles k.q.k.q with a q-gon) as ticks under the radius slider; 8px = half the native thumb */
   #ticks { position: relative; height: 12px; margin: 0 8px; }
+  /* color keyframes (advanced): a row to each of the three, a little icon at its left (a press adds or removes a key at
+     this radius), then its line of keys, diamonds in their own colors, and a mark where the radius is */
+  .ob-kf { padding-top: 6px; }
+  .ob-kfrow { display: flex; align-items: center; gap: 6px; height: 28px; }
+  .ob-kficon { flex: none; width: 26px; height: 26px; padding: 2px; border: 0; border-radius: 6px; background: none; color: var(--cgs-text-muted); cursor: pointer; }
+  .ob-kficon svg { display: block; width: 100%; height: 100%; }
+  .ob-kficon.on { color: var(--cgs-accent); }
+  .ob-kficon span { display: contents; } .ob-kficon .ob-trash { display: none; }
+  .ob-kficon.has:hover .ob-trash { display: contents; } .ob-kficon.has:hover .ob-ico { display: none; }   /* under the pointer: the trashcan (a press empties the row) */
+  .ob-kftrack { cursor: copy; }
+  .ob-kftrack { position: relative; flex: 1; height: 16px; margin: 0 8px; background: linear-gradient(color-mix(in srgb, var(--cgs-text-muted) 40%, transparent) 0 0) center / 100% 2px no-repeat; }
+  .ob-kftrack i { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--cgs-accent); opacity: .55; pointer-events: none; }
+  .ob-kftrack b { position: absolute; top: 3px; width: 10px; height: 10px; margin-left: -5px; transform: rotate(45deg); border: 1.5px solid var(--cgs-text); border-radius: 2px; box-sizing: border-box; cursor: ew-resize; touch-action: none; }
+  .ob-kftrack b.on { border-color: var(--cgs-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--cgs-accent) 35%, transparent); }   /* the key the radius is on */
   #ticks i { position: absolute; top: 0; width: 2px; height: 10px; margin-left: -1px; background: var(--cgs-text-muted); }
   /* start and stop keys of the animation and recording, over the radius slider: brackets, dragged along it */
   #keys { position: relative; height: 16px; margin: 0 8px -2px; }
@@ -44,6 +75,8 @@
   /* the color picker, smaller (user 2026-12-18), with the clear-all button beside it */
   .ob-color { display: flex; align-items: flex-end; gap: 14px; margin-top: 6px; }
   .ob-color #cpick { width: 180px; flex: none; }
+  /* the gradient in use, as a strip to take a color from (press, drag along it, or let go on it) */
+  #gradpick { height: 30px; margin-top: 12px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); cursor: crosshair; touch-action: none; }
   .ob-pick { width: 230px; margin: 0; padding: 6px; box-sizing: border-box; }
 </style>
 </head>
@@ -75,32 +108,39 @@
           <button class="cgs-ib ob-rev" data-tip="Reverse the animation" aria-label="Reverse the animation"></button>
           <div id="speed"></div>
         </div>
+        <div id="kfsw"></div>
       </div>
     </section>
 
-    <!-- the view panel: model and color subpanels (user 2026-12-18) -->
-    <section class="cgs-plate cgs-cpanel" data-key="view" data-name="view">
-      <button type="button" class="cgs-ptog" data-tip="View" aria-label="View"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <!-- the model, a panel of its own, and the color panel: picker, clear all, and the gradient that the texture and autocolor
+         can stay within (user 2026-12-23: "move gradient subpanel and color picker panel to a new color panel; move the model
+         toggle of the color panel to a new panel"; before, one view panel held model and color) -->
+    <section class="cgs-plate cgs-cpanel" data-key="view" data-name="model">
+      <button type="button" class="cgs-ptog" data-tip="Model" aria-label="Model"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><circle cx="20" cy="20" r="14"/><path d="M6.7 15.6A24.2 24.2 0 0 1 22.8 33.7"/></svg></button>
+      <div class="cgs-pbody"><div id="models"></div></div>
+    </section>
+    <section class="cgs-plate cgs-cpanel" data-key="color" data-name="color">
+      <button type="button" class="cgs-ptog" data-tip="Color" aria-label="Color"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.400 0 2-1 2-2 0-.800-.500-1.300-.500-2 0-1 .800-1.500 1.800-1.500H17a3.500 3.500 0 0 0 3.500-3.500c0-4.400-3.800-8-8.500-8z"/><circle cx="8" cy="11" r=".9"/><circle cx="11.500" cy="7.500" r=".9"/><circle cx="16" cy="9" r=".9"/></svg></button>
       <div class="cgs-pbody">
-        <!-- model, then color (user 2026-12-18: always shown, no keys) -->
-        <div id="models"></div>
         <div class="ob-color"><div id="cpick"></div>
           <button class="cgs-ib" id="clearall" data-tip="Clear all colors" aria-label="Clear all colors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 10.5v6M14 10.5v6"/></svg></button>
         </div>
+        <div id="gradpick" data-tip="Take a color from this gradient" aria-label="Take a color from the gradient in use"></div>
+        <div id="gradtray" style="margin-top: 12px"></div>
       </div>
     </section>
 
-    <!-- web lines by depth (user 2026-12-22: a panel to try things out; its key a piece of solid web): three on/off switches, each by itself -->
+    <!-- web lines by depth (user 2026-12-22: a panel to try things out; its key a piece of solid web): on/off switches, each by itself -->
     <section class="cgs-plate cgs-cpanel" data-key="web" data-name="web lines">
       <button type="button" class="cgs-ptog" data-tip="Web lines" aria-label="Web lines"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17.5a9 9 0 0 1 18 0"/><path d="M3 17.5a4.5 4.5 0 0 1 9 0a4.5 4.5 0 0 1 9 0"/><path d="M3 17.5a2.25 2.25 0 0 1 4.5 0a2.25 2.25 0 0 1 4.5 0a2.25 2.25 0 0 1 4.5 0a2.25 2.25 0 0 1 4.5 0"/></svg></button>
-      <div class="cgs-pbody"><div id="webopts" class="cgs-icons cgs-choices" style="--cgs-cols: 4"></div></div>
+      <div class="cgs-pbody"><div id="webopts"></div></div>
     </section>
 
     <section class="cgs-plate cgs-cpanel" data-key="file" data-name="file">
       <button type="button" class="cgs-ptog" data-cgs-icon="save" data-tip="File" aria-label="File"></button>
       <div class="cgs-pbody">
         <div class="cgs-icons cgs-big">
-          <button class="cgs-ib" data-cgs-icon="save" id="save" data-tip="Save picture (PNG)" aria-label="Save picture"></button>
+          <button class="cgs-ib" data-cgs-icon="save" id="save" data-tip="Save picture (PNG, lossless)" aria-label="Save picture"></button>
           <button class="cgs-ib" id="rec" data-tip="Record the animation as a video, from the start key to the stop key (made off screen)" aria-label="Record the animation"></button>
           <button class="cgs-ib" id="hires" aria-label="High res video"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7.5 5v14M12 5v14M16.5 5v14M3 9.7h18M3 14.3h18"/></svg></button>
           <button class="cgs-ib cgs-fs" data-cgs-icon="fullscreen" data-tip="Full screen (F)" aria-label="Full screen"></button>
@@ -130,25 +170,240 @@ const RMIN = 0.01, MAXSEG = 40000;
 // 9: 1.735, 10: 1.843). Beyond it every orbit soon runs off to infinity and the web is only the cone lines.
 const RMAXK = {}; for (let k = 3; k <= 10; k++) RMAXK[k] = Math.acosh(1 / Math.sin(Math.PI / k));
 const RMAX = () => RMAXK[S.k];
+const OPT_CAP = 3000;                                // the Option orbit's dots
 const OCAP = 20000;                                  // a point's orbit runs until it comes back to its region or this many points
 const RCAP = 1500, RCAP_MOVING = 150;                // images of a region, each way (fewer while the radius moves)
 
 // ---- the web on the GPU: every pixel follows its own orbit and keeps its distance to the nearest singular line ----
 // (the CPU web of billiards.js is the fallback, and what ?cpu shows)
+// The texture in two steps (user 2026-12-23: "As an intermediate step in computing the filled regions, work out what a complete
+// polygon looks like as a texture to map back to, if that saves steps, if it's a speedup"). The slow step is the map back:
+// following each pixel's orbit to the one point of it where the picture is read. That depends only on the table and the
+// view, so it is kept (a float texture: the point, the orbit's hash, and how many times round its region comes back); the picture itself, noise read at those points
+// and coloured, is this, run on the kept map whenever the time, grain, hues or gradient change, with no orbit followed.
+// (Without float textures to draw into, uDirect, the first step colours as it goes, as before.)
+const SHADE = `
+uniform vec3 uGrad[17]; uniform float uGradOn, uScale, uHueW, uTime;
+uint mixu(uint x) { x *= 2654435761u; x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; x *= 3266489917u; x ^= x >> 16; return x; }
+// Perlin (gradient) noise in 3D, and three octaves of it
+vec3 grad(vec3 p) { p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return -1. + 2. * fract(sin(p) * 43758.5453123); }
+float perlin(vec3 p) { vec3 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6. - 15.) + 10.); vec2 e = vec2(0., 1.);
+  return mix(mix(mix(dot(grad(i), f), dot(grad(i + e.yxx), f - e.yxx), u.x), mix(dot(grad(i + e.xyx), f - e.xyx), dot(grad(i + e.yyx), f - e.yyx), u.x), u.y),
+             mix(mix(dot(grad(i + e.xxy), f - e.xxy), dot(grad(i + e.yxy), f - e.yxy), u.x), mix(dot(grad(i + e.xyy), f - e.xyy), dot(grad(i + e.yyy), f - e.yyy), u.x), u.y), u.z); }
+float fbm(vec3 p) { return perlin(p) + .5 * perlin(2. * p + 7.) + .25 * perlin(4. * p + 13.); }
+// The same noise with one more coordinate, z, for the cone below: (x, y, w) are the three above. Where z = 0 it IS the noise
+// above: a corner with z = 0 has the gradient above in (x, y, w), and the corners one layer up weigh nothing there.
+vec4 grad4(vec4 i) { return vec4(grad(i.xyw + i.z * vec3(37.31, 59.17, 83.73)), -1. + 2. * fract(sin(dot(i, vec4(419.2, 371.9, 157.3, 233.1))) * 43758.5453123)); }
+float corner4(vec4 i, vec4 f) { vec4 g = grad4(i); return dot(g.xyz, f.xyw) + g.w * f.z; }
+float layer4(vec4 i, vec4 f, vec4 u) { vec2 e = vec2(0., 1.);
+  return mix(mix(mix(corner4(i, f), corner4(i + e.yxxx, f - e.yxxx), u.x), mix(corner4(i + e.xyxx, f - e.xyxx), corner4(i + e.yyxx, f - e.yyxx), u.x), u.y),
+             mix(mix(corner4(i + e.xxxy, f - e.xxxy), corner4(i + e.yxxy, f - e.yxxy), u.x), mix(corner4(i + e.xyxy, f - e.xyxy), corner4(i + e.yyxy, f - e.yyxy), u.x), u.y), u.w); }
+float perlin4(vec4 p) { vec4 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6. - 15.) + 10.); vec4 e = vec4(0., 0., 1., 0.);
+  return mix(layer4(i, f, u), layer4(i + e, f - e, u), u.z); }
+float fbm4(vec4 p) { return perlin4(p) + .5 * perlin4(2. * p + vec4(7., 7., 0., 7.)) + .25 * perlin4(4. * p + vec4(13., 13., 0., 13.)); }
+// Noise on a cone point (user 2026-12-23: "make the rotational patterns seamless -- design a cone point orbifold version of
+// the noise"). c: the point as seen from its region's middle; m: how the region comes back: 1 as it was, m >= 2 turned, the
+// same way round again only after m times (the picture must have m-fold symmetry about the middle), -1 never (rings).
+// The region over its turn is a cone of angle 2 pi / m. That cone sits in space without stretching, as a round cone of
+// half-angle alpha, sin alpha = 1 / m; it is put there touching the plane of c along the ray e1 = (.6, .8), the plane rolled
+// up m times round with that ray held still. The point at distance r, at angle th from e1, goes to
+//   P = r (sin²alpha cos(m th) + cos²alpha) e1 + r sin alpha sin(m th) e2 + r sin alpha cos alpha (1 - cos(m th)) e3
+// (e2 = (-.8, .6) in the plane, e3 out of it), and the noise is read at (P, time): four coordinates, the fourth the orbit's
+// own offset and the time, so the picture changes in place and does not slide along the cone. No seams (P is the same
+// m times round, and continuous), no stretching (|dP| = |dc|: the grain of the plain noise). m = 1: P = c, the plain
+// noise, read as before. m to infinity: P = r e1, the rings, read as before (and for m past 255, which no eye could tell).
+// Where the orbits are discrete (a region comes back the same way round after m turns: at the stops), the noise is read
+// three times coarser (user 2026-12-23, of the square at its 4.7.4.7 stop: the cone noise "is mathematically right, but not
+// what I want: much coarser, but with recognizable variation in the pattern ... perhaps increase the grain size
+// substantially"). Three, not more: at six a region is smaller than one feature of the noise and comes out nearly plain.
+const float CONE_GRAIN = 3.;
+vec3 tint(uint hs, float a1, float a2);   // (below, in TINT: from the two noises to the color)
+vec3 shade(vec2 c, uint hs, float m) {
+  float h0 = float(hs & 65535u) / 65536., h1 = float((hs >> 16) & 255u) / 255., h2 = float((hs >> 24) & 255u) / 255., h3 = float(mixu(hs) & 255u) / 255.;
+  c *= 10. * uScale;
+  float sz = 3.7 * float(hs & 1023u), a1, a2;
+  if (m > 1.5 && m < 255.5) { c /= CONE_GRAIN; float r = length(c), sa = 1. / m, ca = sqrt(1. - sa * sa), ph = r > 0. ? m * atan(dot(c, vec2(-.8, .6)), dot(c, vec2(.6, .8))) : 0.;
+    vec2 x = r * vec2(sa * sa * cos(ph) + ca * ca, sa * sin(ph)); vec3 P = vec3(.6 * x.x - .8 * x.y, .8 * x.x + .6 * x.y, r * sa * ca * (1. - cos(ph)));
+    a1 = 1.4 * fbm4(vec4(P, sz + uTime)); a2 = 1.4 * fbm4(vec4(P.yx + 17., P.z, sz + 40. + uTime)); }
+  else { if (m < 0. || m > 255.) c = length(c) * vec2(.6, .8);
+    a1 = 1.4 * fbm(vec3(c, sz + uTime)); a2 = 1.4 * fbm(vec3(c.yx + 17., sz + 40. + uTime)); }
+  return tint(hs, a1, a2); }
+// the same, the noise read at a point of space (a region on a cylinder: see FRAG2, strips)
+vec3 shadeP(vec3 P, uint hs) { P *= 10. * uScale; float sz = 3.7 * float(hs & 1023u);
+  return tint(hs, 1.4 * fbm4(vec4(P, sz + uTime)), 1.4 * fbm4(vec4(P.yx + 17., P.z, sz + 40. + uTime))); }`;
+const TINT = `
+vec3 tint(uint hs, float a1, float a2) {
+  float h0 = float(hs & 65535u) / 65536., h1 = float((hs >> 16) & 255u) / 255., h2 = float((hs >> 24) & 255u) / 255., h3 = float(mixu(hs) & 255u) / 255.;
+  // a narrow range of hues within the orbit, a different one (place and width) for each (user 2026-12-23)
+  vec3 hue = clamp(abs(fract(h0 + uHueW * mix(.2, 1.33, h1 * h1) * a1 + vec3(0., 2. / 3., 1. / 3.)) * 6. - 3.) - 1., 0., 1.);
+  vec3 col = (clamp(mix(.72, 1., h3) + .4 * a2, .4, 1.) * mix(vec3(1.), hue, clamp(mix(.4, .9, h2) + .35 * a2, .25, .97)));
+  // within a gradient (user 2026-12-23: "color grad palette can be used with noise"): the orbit's place along it from its
+  // hash, the noise moving it by the same narrow range; folded back at the ends, which don't meet
+  if (uGradOn > .5) { float g = 16. * (1. - abs(1. - 2. * fract(.5 * (h0 + uHueW * mix(.2, 1.33, h1 * h1) * a1)))); int gi = int(min(floor(g), 15.));
+    col = mix(uGrad[gi], uGrad[gi + 1], g - float(gi)); }
+  return col; }`;
 const FRAG = `#version 300 es
 precision highp float;
-uniform int uK, uSteps, uModel; uniform vec3 uC[10], uL[10]; uniform vec2 uCenter; uniform float uD, uHalf, uFade, uHue, uThin; uniform vec3 uInk;
-out vec4 o;
+uniform int uK, uSteps, uModel, uMode; uniform int uDirect; uniform vec3 uC[10], uL[10], uC2[10], uC3[10]; uniform vec2 uCenter; uniform float uD, uHalf, uFade, uThin, uPx; uniform vec3 uInk; uniform sampler2D uID, uCell; uniform int uCells;
+layout(location = 0) out vec4 o; layout(location = 1) out vec4 o2;   // o2: only the texture's (mode 1), for its second pass
 const float NOISE = 2e-7;                           // a few float32 roundings, relative
 float md(vec3 a, vec3 b) { return a.x * b.x + a.y * b.y - a.z * b.z; }
+${SHADE}${TINT}
+// ---- the texture (mode 1) ----
+// (user 2026-12-22: each orbit's regions are congruent copies, so a picture on one can be carried to all of them by mapping
+// each pixel back. User 2026-12-23: "the symmetry should not be the symmetry of a shape, but of the orbits that move that
+// shape around": the first version took the picture, one with the table's k-fold symmetry, at the orbit's point nearest the
+// middle, which gave a region every turn that takes it to itself, though its orbit may bring it back unturned.)
+// Now a true inverse map (see "the inverse map" in tex): each orbit of regions has one texture, noise, and every point of
+// the orbit reads it at one and the same point; points not in one orbit read it at different points. So a region has
+// exactly the symmetry its orbit gives it. Each orbit has its own narrow range of hues, strength and lightness, from a
+// hash of its word (the steps from vertex to vertex, in threes, summed over the region's period: the same wherever the
+// pixel starts, and for orbits that are turns of one another).
+int turnAbout(vec3 p) { int idx = -1; float prev = dot(uL[uK - 1], p);
+  for (int i = 0; i < 10; i++) { if (i >= uK) break; float s = dot(uL[i], p); if (s >= 0. && prev < 0.) idx = i; prev = s; } return idx; }
+// the same for the map run backward (the other tangent)
+int turnBack(vec3 p) { int idx = -1; float prev = dot(uL[uK - 1], p);
+  for (int i = 0; i < 10; i++) { if (i >= uK) break; float s = dot(uL[i], p); if (s < 0. && prev >= 0.) idx = i; prev = s; } return idx; }
+// The noise tracks the regions (user 2026-12-23: "have the noise track the regions, maybe the tested point"): it is read
+// not at a point's place in the disk but at its place relative to the middle of its region, the fixed point of the
+// region's way back to itself; so as the radius moves a region carries its noise along. The way back is a linear map M
+// (of the hyperboloid's space) known on three vectors: the pixel's point p0 and its two screen derivatives u0, v0, each
+// followed along the orbit. Its fixed vector a p0 + b u0 + g v0 solves a (M p0 - p0) + b (M u0 - u0) + g (M v0 - v0) = 0:
+// (a, b, g) is the cross product of two rows. A, B, D are those three differences; .w is about the angle turned.
+vec4 fixedPt(vec3 A, vec3 B, vec3 D, vec3 p0, vec3 u0, vec3 v0, float scale) {
+  vec3 r0 = vec3(A.x, B.x, D.x), r1 = vec3(A.y, B.y, D.y), r2 = vec3(A.z, B.z, D.z);
+  vec3 n0 = cross(r0, r1), n1 = cross(r0, r2), n2 = cross(r1, r2); float l0 = dot(n0, n0), l1 = dot(n1, n1), l2 = dot(n2, n2);
+  vec3 nv = l0 >= l1 && l0 >= l2 ? n0 : l1 >= l2 ? n1 : n2, c = nv.x * p0 + nv.y * u0 + nv.z * v0; float q = -md(c, c);
+  if (!(q > 0.)) return vec4(0.);
+  return vec4(c * ((c.z < 0. ? -1. : 1.) * inversesqrt(q)), sqrt(max(dot(r0, r0), max(dot(r1, r1), dot(r2, r2)))) / scale); }
+void tex(vec3 p0, vec3 u, vec3 v) {
+  // q, qu, qv: the same three vectors turned about the vertices of a table a little bigger (uC2). At a stop the way back
+  // is no motion at all and has no fixed point; the bigger table's does, close by, and is used there
+  vec3 u0 = u, v0 = v, q = p0, qu = u, qv = v, t = p0, tu = u, tv = v, ps, us, vs, qs, qus, qvs, ts, tus, tvs, cen = vec3(0.); bool hit = false, hasCen = false;
+  vec3 p = p0, ut = u, vt = v; float zmin = 1e9, m = 1e9, e2 = 0.;
+  int N = 0, last = 0, d1 = 0, d2 = 0, end = -1, n = 0; uint hs = 0u, hs0 = 0u, hsn = 0u, R[5], R0[5], mk = 0u, mk0 = 0u; bool lost = false, full = false;
+  for (int i = 0; i < 5; i++) { R[i] = 0u; R0[i] = 0u; }
+  for (int j = 0; j < 6000; j++) { if (j >= uSteps || j == end) break;
+    int idx = turnAbout(p); if (idx < 0) { o = vec4(0.); o2 = vec4(0.); return; }   // runs into the table: left white
+    if (j > 0) { int d = (idx - last + uK) % uK; if (j > 2) { uint t3 = mixu(uint(d2 * 100 + d1 * 10 + d) + 1u); hs += t3; mk |= 1u << (t3 & 31u); if ((j & 63) == 63) { mk0 = mk; mk = 0u; full = true; } } d2 = d1; d1 = d; }
+    last = idx; vec3 C = uC[idx];
+    // the region's period n: the first time the last 40 vertices are the first 40 again (the point is back in its region,
+    // turned or not). The orbit's hash is the sum over those n steps
+    for (int i = 0; i < 4; i++) R[i] = (R[i] << 4) | (R[i + 1] >> 28); R[4] = (R[4] << 4) | uint(idx);
+    if (j == 39) { for (int i = 0; i < 5; i++) R0[i] = R[i]; hs0 = hs; }
+    else if (n == 0 && j > 39 && R[0] == R0[0] && R[1] == R0[1] && R[2] == R0[2] && R[3] == R0[3] && R[4] == R0[4]) { n = j - 39; hsn = hs - hs0; hit = true; }
+    // (a period read too soon, the first 40 vertices coming round before the region does, as far out where an orbit circles
+    // the table: found out at its next round, and looked for again)
+    else if (n > 0 && (j - 39) % n == 0 && !(R[0] == R0[0] && R[1] == R0[1] && R[2] == R0[2] && R[3] == R0[3] && R[4] == R0[4])) { n = 0; hasCen = false; }
+    if (end < 0) { N = j + 1; zmin = min(zmin, p.z); vec3 La = uL[idx], Lb = uL[(idx + uK - 1) % uK];
+      m = min(m, min(abs(dot(La, p)) / length(vec2(dot(La, u), dot(La, v))), abs(dot(Lb, p)) / length(vec2(dot(Lb, u), dot(Lb, v)))) * uD);
+    }
+    u = -u - 2. * md(u, C) * C; v = -v - 2. * md(v, C) * C;
+    vec3 C2 = uC2[idx]; q = -q - 2. * md(q, C2) * C2; qu = -qu - 2. * md(qu, C2) * C2; qv = -qv - 2. * md(qv, C2) * C2;
+    vec3 C3 = uC3[idx]; t = -t - 2. * md(t, C3) * C3; tu = -tu - 2. * md(tu, C3) * C3; tv = -tv - 2. * md(tv, C3) * C3;
+    p = -p - 2. * md(p, C) * C; p.z = sqrt(1. + dot(p.xy, p.xy));
+    // ut, vt: the derivatives again, kept tangent at p as p is kept on the hyperboloid, for the test below and the region's
+    // middle. (The plain ones' rounding grows, far out, past that test's tolerance, and it went pixel by pixel: dusty patches
+    // in the outer regions at a stop, zoomed in on a phone; user 2026-12-23. Kept tangent, their rounding is undone each
+    // step; but while the point is very far out they are rough, which the distance to the walls, m, can't have: it keeps u, v.)
+    ut = -ut - 2. * md(ut, C) * C; vt = -vt - 2. * md(vt, C) * C; ut += md(ut, p) * p; vt += md(vt, p) * p;
+    if (j == 39) { ps = p; us = ut; vs = vt; qs = q; qus = qu; qvs = qv; ts = t; tus = tu; tvs = tv; }
+    // the same 40 turns led from the start to the saved vectors and from the start's image under M to these: M's fixed vector
+    if (hit) { vec4 f1 = fixedPt(p - ps, ut - us, vt - vs, p0, u0, v0, length(ps) + length(us) + length(vs)),
+                    f2 = fixedPt(q - qs, qu - qus, qv - qvs, p0, u0, v0, length(qs) + length(qus) + length(qvs)),
+                    f3 = fixedPt(t - ts, tu - tus, tv - tvs, p0, u0, v0, length(ts) + length(tus) + length(tvs));
+      // at a stop: midway between the middles for a table a little bigger and one a little smaller, which is the region's
+      // own middle to within the square of that little (so the test point does not shift as the radius passes a stop)
+      vec3 fm = (f2.w > 3e-4 ? f2.xyz : vec3(0.)) + (f3.w > 3e-4 ? f3.xyz : vec3(0.)); if (dot(fm, fm) == 0.) fm = f1.xyz;
+      float w1 = smoothstep(3e-4, 3e-3, f1.w), fq = -md(fm, fm); if (fq > 0.) fm *= inversesqrt(fq);
+      vec3 cc = w1 * f1.xyz + (1. - w1) * fm;
+      float qq = -md(cc, cc); if (qq > 0.) { cen = cc * inversesqrt(qq); hasCen = -md(cen, p0) < 50.; }
+      hit = false; }
+    if (p.z > 1e6) { o = vec4(0.); o2 = vec4(0.); return; }
+    // the point itself is back (and so is every point of its region: the derivatives are back too, which says the same of
+    // the whole region at once, not of this pixel alone): on only until the period is read
+    if (end < 0 && length(p - p0) < .002 * p0.z && length(ut - u0) + length(vt - v0) < 1e-4 * (length(u0) + length(v0))) end = j + 42;
+    e2 += p.z * p.z; if (e2 * NOISE * NOISE * uD * uD > .25 * p0.z * p0.z) { lost = true; break; }
+  }
+  // An orbit that runs off to infinity (far out, or past following) passes through its regions once: they have no period,
+  // and each has its own word, so the hash above would give every one its own hues (bands of rainbow). Its hash is instead
+  // of the SET of threes in the last whole 64 steps, the same for every region along the orbit once it is on its way out.
+  // (and it has no middle, whatever fixed point its stretch of repeated word may have: the orbit only passes through)
+  // (user 2026-12-23, of a saved video: "some color flashes many times ... see about getting things to be smoother": such a
+  // hash changed from frame to frame as the radius moved, and so did the hash of an orbit whose period was not reached, a
+  // sum over however many steps were followed. Now all of these share one key, which never changes: one calm family of
+  // colors for everything that runs off or is past following, the noise still varying within it.)
+  if (lost || n == 0 || (end < 0 && !hasCen && p.z > 30. * zmin)) { hs = 0x9e3779b9u; hasCen = hasCen && n > 0 && !lost; } else
+  hs = mixu(hsn ^ (uint(n) * 2654435769u));
+  float h1 = float((hs >> 16) & 255u) / 255., h2 = float((hs >> 24) & 255u) / 255.;
+  // ---- the inverse map (user 2026-12-23: "Each region that is in the same orbit should be texture mapped from the same
+  // underlying texture: noise ... Only points that are actually in the same orbit should texture inverse map to the same
+  // spot on the input texture"). Every point of an orbit is sent to ONE point of it, and the noise is read there and
+  // nowhere else: no averaging, no blending of copies. That point: of all the orbit's points, the one in the copy of the
+  // region whose way in (the last 40 vertices turned about, as a number) is least, a choice of one whole copy that every
+  // point of the orbit agrees on; and of the orbit's points in that copy (more than one when the orbit brings the region
+  // back turned), the one nearest the middle of the disk, so such a region shows one sector's picture in each sector.
+  // (Since the cone, user 2026-12-23, see shade: the noise is the same at all of those points, with no seam between the
+  // sectors, and which of them is taken no longer shows.)
+  // The orbit is walked from as far back as it was followed forward (unless the point itself came back), then forward.
+  // A region that comes back turned, but never the same way round twice (its points don't come back): its orbit fills a
+  // circle about the region's middle, and the one point is the same for the whole circle. That is known without walking:
+  // the noise is read along one ray from the middle, at the point's distance out (rings).
+  bool ring = end < 0 && hasCen, two = end < 0 && !ring; vec3 cen0 = cen; int Nb = 0; float zb = p0.z; p = p0;
+  if (two) for (int j = 0; j < 6000; j++) { if (j >= N) break;
+    int idx = turnBack(p); if (idx < 0) break; vec3 C = uC[idx], pn = -p - 2. * md(p, C) * C; pn.z = sqrt(1. + dot(pn.xy, pn.xy)); if (pn.z > 1e6) break;
+    // (no further back than the orbit's way in from far out: the point wanted is where it passes nearest the middle, and a
+    // walk far out and back loses, in single precision, more than the noise's grain, pixel by pixel: speckled patches in
+    // the outer regions; user 2026-12-23, of a saved video: "can see some numerical instability in some spots")
+    if (pn.z > 30. * min(zmin, zb) && pn.z > p.z) break; zb = min(zb, pn.z);
+    p = pn; cen = -cen - 2. * md(cen, C) * C; cen.z = sqrt(1. + dot(cen.xy, cen.xy)); Nb = j + 1; }
+  uint K[5], B[5]; for (int i = 0; i < 5; i++) { K[i] = 0u; B[i] = 0xffffffffu; }
+  float bz = 1e30; vec3 bp = p0, bc = cen0; int len = ring ? 0 : Nb + N + 40;
+  for (int j = 0; j < 12100; j++) { if (j >= len) break;
+    int idx = turnAbout(p); if (idx < 0) break; vec3 C = uC[idx]; p = -p - 2. * md(p, C) * C; p.z = sqrt(1. + dot(p.xy, p.xy)); if (p.z > 1e6) break;
+    cen = -cen - 2. * md(cen, C) * C; cen.z = sqrt(1. + dot(cen.xy, cen.xy));
+    for (int i = 0; i < 4; i++) K[i] = (K[i] << 4) | (K[i + 1] >> 28); K[4] = (K[4] << 4) | uint(idx);
+    // (a region with no middle found, as the outer ones an orbit passes through once: simply the orbit's point nearest the
+    // middle of the disk; a far copy's place in the disk would be no place to read noise)
+    if (j >= 39 || !hasCen) { bool lt = false, eq = true; if (hasCen) for (int i = 0; i < 5; i++) if (eq && K[i] != B[i]) { lt = K[i] < B[i]; eq = false; }
+      if (lt || (eq && p.z < bz)) { for (int i = 0; i < 5; i++) B[i] = K[i]; bz = p.z; bp = p; bc = cen; } } }
+  // the noise at that point: seen from its region's middle when that is known (so a region carries its noise along as
+  // the radius moves), else at its place in the disk; scaled as the options say; a slice of 3D noise in time
+  vec2 c = bp.xy / (1. + bp.z);
+  // The test point (user 2026-12-23: "the test point used should track with the region, and the noise track with the test
+  // point ... The hyperbolic center of a region is a good tester"): the region's middle where it has one; where it has
+  // none (a region an orbit only passes through), the vertex of the table the point is turned about next, which the
+  // region moves with as the radius does. The noise is read at the point's place as seen from its test point.
+  bool mid = hasCen; if (!hasCen) { int vi = turnAbout(bp); if (vi >= 0) { bc = uC[vi]; hasCen = true; } }
+  if (hasCen) { float z1 = -md(bp, bc); c = (bp.xy - bc.xy * (bp.z + z1) / (1. + bc.z)) / (1. + z1); }
+  if (ring) c = length(c) * vec2(.6, .8);
+  // How many times round before the region is back the same way (user 2026-12-23: "design a cone point orbifold version of
+  // the noise"; see shade): the point's own period (end - 41 steps) over its region's, n. Only where the region's middle
+  // is known. With it the noise is read on the cone, the same at each of the orbit's m points in the copy, so it no longer
+  // matters which of them was taken above. (Rings are already one ray, and go as m = 1.)
+  float mt = 1.; if (end >= 0 && mid && n > 0 && (end - 41) % n == 0) mt = clamp(float((end - 41) / n), 1., 255.);
+  // kept, not coloured here (see SHADE): where the point reads its orbit's picture, and which orbit (its hash in two halves;
+  // above the low half's 16 bits, m where it is 2 or more: a float holds 24 bits whole)
+  if (uDirect == 1) o = vec4(shade(c, hs, mt), 1.); else o = vec4(c, float(hs & 65535u) + (mt > 1.5 ? 65536. * mt : 0.), float(hs >> 16));
+  // for the second pass: which orbit, and how far (0 to 12 CSS px) the pixel is from its region's nearest wall
+  o2 = vec4(h1, h2, clamp(m / (12. * uPx), 0., 1.), 1.);
+}
 void main() {
   vec2 z = (gl_FragCoord.xy - uCenter) / uD; float r2 = dot(z, z);
-  if (r2 >= 1.) { o = vec4(0.); return; }
+  if (r2 >= 1.) { o = vec4(0.); o2 = vec4(0.); return; }
   vec3 p, u, v;                                      // the point on the hyperboloid, and its derivatives along screen x and y
   if (uModel == 0) { float w = 1. / (1. - r2); p = vec3(2. * z, 1. + r2) * w;
     u = (vec3(2., 0., 2. * z.x) + p * 2. * z.x) * w; v = (vec3(0., 2., 2. * z.y) + p * 2. * z.y) * w; }
   else { float w = inversesqrt(1. - r2); vec3 q = vec3(z, 1.); p = q * w;
     u = vec3(w, 0., 0.) + q * (z.x * w * w * w); v = vec3(0., w, 0.) + q * (z.y * w * w * w); }
+  o2 = vec4(0.);
+  // a pixel in a whole region (see FRAG2) has no need of its own orbit: the second pass reads it from the region. Skipped.
+  if (uMode == 1 && uCells == 1) { vec4 id = texelFetch(uID, ivec2(gl_FragCoord.x, float(textureSize(uID, 0).y) - gl_FragCoord.y), 0);
+    int i = int(id.r * 255. + .5) + 256 * int(id.g * 255. + .5) + 65536 * int(id.b * 255. + .5) - 1;
+    // (which orbit, and far from any wall, for the second pass's reckoning of how small its neighbours' regions are)
+    if (id.a == 1. && i >= 0) { vec4 t2 = texelFetch(uCell, ivec2(4 * (i % 256) + 2, i / 256), 0); uint hs = uint(t2.x) | (uint(t2.y) << 16);
+      o = vec4(0.); o2 = vec4(float((hs >> 16) & 255u) / 255., float((hs >> 24) & 255u) / 255., 1., 1.); return; } }
+  if (uMode == 1) { tex(p, u, v); return; }
   float m = 1e9, mt = 0., z0 = p.z, e2 = 0.;         // m: least distance (px) past a line's edge; mt: how deep that line is, 0 to 1
   for (int j = 0; j < 6000; j++) { if (j >= uSteps) break;
     int idx = -1; float sa = 0., sb = 0., prev = dot(uL[uK - 1], p);
@@ -167,25 +422,79 @@ void main() {
     e2 += p.z * p.z; if (e2 * NOISE * NOISE * uD * uD > .25 * z0 * z0) break;
   }
   float hw = uHalf * (1. - .8 * uThin * mt), px = m + hw, a = clamp(hw + .5 - px, 0., 1.) - clamp(.5 - hw - px, 0., 1.);
-  vec3 ink = uInk;                                   // deeper lines by hue: red, through green, to violet
-  if (uHue > 0.) ink = .75 * mix(vec3(1.), clamp(abs(fract(mt * .8 + vec3(0., 2. / 3., 1. / 3.)) * 6. - 3.) - 1., 0., 1.), .85);
+  vec3 ink = uInk * mix(1., mix(.3, 1., smoothstep(0., .45, mt)), uFade);   // by depth: the top of the web darker
   a *= 1. - .8 * uFade * mt;                         // deeper lines lighter
   o = vec4(ink * a, a);
 }`;
+// The texture's second pass (user 2026-12-23: "make very small regions darker and varied"): each pixel climbs, from neighbour
+// to neighbour of its own orbit, to the pixel of its region furthest from the walls; that distance is the region's inradius.
+// Under about 4.5 px the region darkens, down to a darkness of its orbit's own at about 1 px.
+const FRAG2 = `#version 300 es
+precision highp float;
+uniform sampler2D uA, uB, uID, uCell; uniform float uPx, uD2; uniform int uDirect, uCells, uModel2; uniform vec2 uCenter2; out vec4 o;
+${SHADE}${TINT}
+void main() {
+  ivec2 top = textureSize(uB, 0) - 1, c = ivec2(gl_FragCoord.x, float(top.y) - gl_FragCoord.y + 1.);   // upside down: read back as an image, top row first
+  vec4 a = texelFetch(uA, c, 0), b = texelFetch(uB, c, 0);
+  if (b.a == 0.) { o = vec4(0.); return; }
+  // Whole regions (user 2026-12-23: "If these regions were computed as wholes, then textured, this wouldn't appear"; "yes,
+  // build the whole-region texture"). uID: for each pixel the number of the region copy it lies in, drawn as polygons found
+  // in double precision (texCells); uCell: that copy's middle (pixel and disk), its turn to the orbit's one copy read, the
+  // orbit's hash, how the region comes back (as is, turned m times round, or never the same way: rings), its inradius.
+  // The point read is worked out from the pixel's offset from the middle, so every pixel of a copy agrees, at a stop too.
+  // A pixel in no such copy (the fine web, the regions that run off) keeps the first pass's own answer, as before.
+  if (uCells == 1 && uDirect == 0) { vec4 id = texelFetch(uID, ivec2(c.x, top.y - c.y), 0);
+    int i = int(id.r * 255. + .5) + 256 * int(id.g * 255. + .5) + 65536 * int(id.b * 255. + .5) - 1;
+    if (id.a == 1. && i >= 0) { ivec2 at = ivec2(4 * (i % 256), i / 256);
+      vec4 t0 = texelFetch(uCell, at, 0), t1 = texelFetch(uCell, at + ivec2(1, 0), 0), t2 = texelFetch(uCell, at + ivec2(2, 0), 0), t3 = texelFetch(uCell, at + ivec2(3, 0), 0);
+      // A strip (t0.w = -2; user 2026-12-23: "a seamless perlin texture for the non-compact regions that meet infinity and seem
+      // to have discrete orbits"): a region reaching the circle at infinity that comes back to itself not turned but slid
+      // along an axis, a line with both ends at infinity, by a length L. Modulo that slide it is a cylinder, and the noise is
+      // read on one: round it by where the point is along the axis (a whole turn each L), along it by the point's distance
+      // from the axis. The cylinder has the same girth, L, all the way (though the region widens without end toward
+      // infinity) and its length is that of the Poincaré disk's radius seen from the axis, so the grain stays as coarse on
+      // screen out to the rim, as the disk's own picture does. t0.xyz: the axis (the unit normal of its plane); t1.xyz and
+      // t2.zw, t3.y: its two ends (null vectors: the end the slide goes to, the one it comes from); t1.w: L.
+      if (t0.w < -1.5) { vec2 z = (vec2(c) + .5 - uCenter2) / uD2; float r2 = dot(z, z);
+        vec3 p = uModel2 == 1 ? vec3(z, 1.) * inversesqrt(max(1e-12, 1. - r2)) : vec3(2. * z, 1. + r2) / max(1e-12, 1. - r2), vm = vec3(t2.zw, t3.y);
+        float sd = dot(p.xy, t0.xy) - p.z * t0.z, a = p.z * t1.z - dot(p.xy, t1.xy), b = p.z * vm.z - dot(p.xy, vm.xy);
+        float ph = 3.14159265 * log(max(b, 1e-30) / max(a, 1e-30)) / t1.w, rho = t1.w / 75.4;   // girth L/12: about two features of the noise to each slide's length (isometric would be L, and speckle near the rim: SEAMLESS-TEXTURES.md)
+        uint hs = uint(t2.x) | (uint(t2.y) << 16);
+        o = vec4(shadeP(vec3(rho * cos(ph), rho * sin(ph), sd / (1. + sqrt(1. + sd * sd))), hs), 1.); return; }
+      vec2 dz = (vec2(c) + .5 - t0.xy) / uD2;
+      if (uModel2 == 1) { vec2 z = (vec2(c) + .5 - uCenter2) / uD2; dz = z / (1. + sqrt(max(0., 1. - dot(z, z)))) - t1.xy; }
+      vec2 den = vec2(t0.z - (t1.x * dz.x + t1.y * dz.y), -(t1.x * dz.y - t1.y * dz.x));
+      vec2 w = vec2(dz.x * den.x + dz.y * den.y, dz.y * den.x - dz.x * den.y) / dot(den, den), cc = vec2(t1.z * w.x - t1.w * w.y, t1.w * w.x + t1.z * w.y);
+      // (how it comes back, t0.w, goes to shade as it is: the noise on the cone, which has the m-fold symmetry and the rings
+      // in it. Before, the angle was folded into one sector, about the direction t2.zw, no longer read: seams between sectors)
+      uint hs = uint(t2.x) | (uint(t2.y) << 16); vec2 hh = vec2(float((hs >> 16) & 255u), float((hs >> 24) & 255u)) / 255.;
+      if (t0.w > .5 && t0.w < 1.5) cc /= CONE_GRAIN;   // a region that comes back unturned (a stop's plain tiles): coarser too
+      o = vec4(shade(cc, hs, t0.w) * mix(mix(.12, .6, fract(hh.x * 7.3 + hh.y * 3.1)), 1., smoothstep(1., 4.5, t3.x)), 1.); return; } }
+  uint az = uint(a.z);   // the hash's low half, and above it the first pass's m (none: 1)
+  vec3 col = uDirect == 1 ? a.rgb : shade(a.xy, (az & 65535u) | (uint(a.w) << 16), max(1., float(az >> 16)));
+  float m = b.b; int st = int(max(1., floor(uPx + .5)));
+  for (int i = 0; i < 12; i++) { ivec2 best = c; float bm = m;
+    for (int k = 0; k < 8; k++) { int q = k < 4 ? k : k + 1; ivec2 n = clamp(c + st * ivec2(q % 3 - 1, q / 3 - 1), ivec2(0), top); vec4 t = texelFetch(uB, n, 0);
+      if (t.a > 0. && t.rg == b.rg && t.b > bm) { bm = t.b; best = n; } }
+    if (best == c) break; c = best; m = bm; }
+  o = vec4(col * mix(mix(.12, .6, fract(b.r * 7.3 + b.g * 3.1)), 1., smoothstep(1., 4.5, m * 12.)), 1.);
+}`;
 const glc = document.createElement('canvas');
-let gl = null, glU = null, glKey = '';
+let gl = null, glU = null, glKey = '', glP = null, glP2 = null, glFB = null, glFB2 = null, glT = [], glU2 = null, glTsize = '', glFloat = false, geomKey = '', geomN = 0;
 function glInit() {
   gl = /[?&]cpu\b/.test(location.search) ? null : glc.getContext('webgl2', { premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true });
   if (!gl) return;
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
   try {
-    const pr = gl.createProgram();
-    gl.attachShader(pr, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){ gl_Position = vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 0., 1.); }'));
-    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(pr);
-    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-    gl.useProgram(pr); glU = {};
-    for (const n of ['uK', 'uSteps', 'uModel', 'uC', 'uL', 'uCenter', 'uD', 'uHalf', 'uInk', 'uFade', 'uHue', 'uThin']) glU[n] = gl.getUniformLocation(pr, n);
+    const VERT = '#version 300 es\nvoid main(){ gl_Position = vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 0., 1.); }';
+    const prog = frag => { const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, frag)); gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr)); return pr; };
+    glFloat = !!gl.getExtension('EXT_color_buffer_float') && !/[?&]direct\b/.test(location.search);
+    glP2 = prog(FRAG2); glU2 = {}; for (const n of ['uA', 'uB', 'uID', 'uCell', 'uCells', 'uModel2', 'uCenter2', 'uD2', 'uPx', 'uDirect', 'uGrad', 'uGradOn', 'uScale', 'uHueW', 'uTime']) glU2[n] = gl.getUniformLocation(glP2, n);
+    glFB = gl.createFramebuffer(); glFB2 = gl.createFramebuffer(); glT = [gl.createTexture(), gl.createTexture(), gl.createTexture()]; glTsize = ''; geomKey = '';
+    const pr = glP = prog(FRAG); gl.useProgram(pr); glU = {};
+    for (const n of ['uK', 'uSteps', 'uModel', 'uMode', 'uDirect', 'uC', 'uL', 'uC2', 'uC3', 'uGrad', 'uGradOn', 'uCenter', 'uD', 'uHalf', 'uInk', 'uFade', 'uThin', 'uPx', 'uScale', 'uHueW', 'uTime', 'uID', 'uCell', 'uCells']) glU[n] = gl.getUniformLocation(pr, n);
   } catch (e) { console.warn('Outer Billiards: no GPU web, drawing it on the CPU.', e); gl = null; }
   glKey = '';
 }
@@ -202,7 +511,48 @@ const webKept = document.createElement('canvas');
 let webSrc = glc, webDepth = 0, stillAt = 0, fineY = 0, fineRows = 16, webArgs = null;
 let deep = { gen: -1, d: 0 };                        // the deepest web drawn of this table: the regions are cut as finely
 const cellDepth = () => moving() || deep.gen !== gen ? depth() : Math.max(depth(), deep.d);
-const webKey = (w, h, q) => [gen, depth(), S.model, w, h, q, cx0, cy0, D, +S.wf, +S.wh, +S.wt].join();
+const INK = () => S.ec ? hsv2rgb(S.ec.h, S.ec.s, S.ec.v) : [0x1f / 255, 0x7a / 255, 0x1f / 255];   // the web's color: the notebook's green, or the one a click put on an edge
+const BG = () => S.bg ? css({ ...S.bg, a: 1 }) : '#17181c';
+const webKey = (w, h, q) => [gen, INK(), depth(), S.model, w, h, q, cx0, cy0, D, +S.wf, +S.wda, +S.wdw, +S.wn, S.ns, S.nh, +S.nt, (g => g ? g.name + g.stops : '')(noiseGrad())].join();
+// the texture layer (S.wn): the same shader in mode 1, kept in a canvas of its own and drawn under everything else
+const noiseCv = document.createElement('canvas'); let noiseOK = false;
+// The noise moves in time (user 2026-12-23: "have noise vary in time -- a slice of 3d noise"): the slice drifts NOISE_RATE of
+// a noise cell a second, and the layer is drawn again as often as costs a third of the time (at most 20 times a second).
+// So the second pass goes to a texture of its own and is read back: the GL canvas keeps the web.
+const NOISE_RATE = .12; let noiseNext = 0, noisePx = null;
+// the noise's own clock: runs only while the time switch is lit, at the pace slider's rate (S.np times NOISE_RATE), and is
+// added up, so a change of pace does not make the noise jump (user 2026-12-23: "put a pace slider on the noise option subpanel")
+const NPMIN = .1, NPMAX = 10; let noiseT = 0, noiseAt = performance.now();
+// In a video the clock is the film's, a thirtieth of a second a frame, however long each frame takes to make (user 2026-12-23,
+// of a saved video: "it looks like the frame rate stutters ... it should be saved smooth": the texture had moved by the time
+// each frame took to draw, unevenly, and stood still through the holds at the stops)
+function noiseTime() { const now = performance.now(); if (rec) { noiseAt = now; return (noiseT + (S.nt ? rec.clock * NOISE_RATE * S.np : 0)) % 1000; } if (S.nt) noiseT += (now - noiseAt) / 1000 * NOISE_RATE * S.np; noiseAt = now; return noiseT % 1000; }
+function shadeU(U) { const gr = noiseGrad(); gl.uniform1f(U.uGradOn, gr ? 1 : 0);
+  if (gr) gl.uniform3fv(U.uGrad, new Float32Array(Array.from({ length: 17 }, (_, i) => cgsUI.gradientAt(gr, i / 16).map(x => x / 255)).flat()));
+  gl.uniform1f(U.uScale, S.ns); gl.uniform1f(U.uHueW, S.nh); gl.uniform1f(U.uTime, noiseTime()); }
+function noisePass(d) { noiseOK = false; if (!S.wn || !webArgs) return; const { w, h, q, H } = webArgs, t0 = performance.now();
+  // first into two textures (the picture; orbit and distance to the walls), then the second pass into a third
+  if (glTsize !== w + ',' + h) { glTsize = w + ',' + h; glT.forEach((t, i) => { gl.bindTexture(gl.TEXTURE_2D, t); if (i === 0 && glFloat) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, null); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, i < 2 ? glFB : glFB2); gl.framebufferTexture2D(gl.FRAMEBUFFER, i < 2 ? gl.COLOR_ATTACHMENT0 + i : gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); });
+    noisePx = new Uint8ClampedArray(w * h * 4); geomKey = ''; }
+  // the map back: only when the table, the view or the depth is new
+  const cells = texUpload(w, h, q), gk = [gen, d, S.model, w, h, q, cx0, cy0, D, cells ? TX.key : ''].join();   // (the regions found are part of it: their pixels are skipped)
+  if (!glFloat || gk !== geomKey) { geomKey = gk; geomN++; gl.uniform1i(glU.uCells, cells ? 1 : 0); gl.uniform1i(glU.uID, 2); gl.uniform1i(glU.uCell, 3);
+    gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, glFB); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    webRows(w, h, q, H, d, 0, h, 1); }
+  gl.viewport(0, 0, w, h); gl.scissor(0, 0, w, h);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, glFB2); gl.useProgram(glP2);
+  for (let i = 0; i < 2; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, glT[i]); }
+  gl.uniform1i(glU2.uCells, cells ? 1 : 0); gl.uniform1i(glU2.uID, 2); gl.uniform1i(glU2.uCell, 3);
+  gl.uniform1i(glU2.uModel2, S.model === 'klein' ? 1 : 0); gl.uniform2f(glU2.uCenter2, cx0 * q, (H - cy0) * q); gl.uniform1f(glU2.uD2, D * q);
+  gl.uniform1i(glU2.uA, 0); gl.uniform1i(glU2.uB, 1); gl.uniform1f(glU2.uPx, q); gl.uniform1i(glU2.uDirect, glFloat ? 0 : 1); shadeU(glU2); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, noisePx);
+  for (let i = 0; i < 4; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE0); gl.useProgram(glP);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  if (noiseCv.width !== w || noiseCv.height !== h) { noiseCv.width = w; noiseCv.height = h; }
+  noiseCv.getContext('2d').putImageData(new ImageData(noisePx, w, h), 0, 0); noiseOK = true;
+  const t1 = performance.now(); noiseNext = t1 + Math.max(50, 2 * (t1 - t0)); }
 const keepWeb = () => { const { w, h } = webArgs; if (webKept.width !== w || webKept.height !== h) { webKept.width = w; webKept.height = h; }
   const c = webKept.getContext('2d'); c.clearRect(0, 0, w, h); c.drawImage(glc, 0, 0); };
 const px1 = new Uint8Array(4), glWait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1);   // until the GPU is done
@@ -219,7 +569,10 @@ function gpuWeb(w, h, q, H, film) {
   const key = webKey(w, h, q);
   if (key !== glKey) { glKey = key; webArgs = { w, h, q, H };
     if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
-    webDepth = depth(); webRows(w, h, q, H, webDepth, 0, h); webSrc = glc; fineY = 0; stillAt = performance.now(); return; }
+    webDepth = depth(); noisePass(webDepth); webRows(w, h, q, H, webDepth, 0, h); webSrc = glc; fineY = 0; stillAt = performance.now(); return; }
+  if (S.wn && S.nt && !film && performance.now() >= noiseNext) noisePass(depth());   // the texture, moving in time
+  else if (S.wn && TX.ver !== TX.drawn && !(film && rec && rec.hi)) noisePass(depth());   // more whole regions found since
+  if (S.wn && S.nt && film && rec && !rec.hi) noisePass(webDepth);   // and in every frame of a video, the holds too (a high res frame's is made in hiresWeb)
   if (film || moving() || performance.now() - stillAt < STILL) return;
   const d = FINE.find(x => x > webDepth); if (!d) return;
   if (fineY === 0) { keepWeb(); webSrc = webKept; }
@@ -229,37 +582,48 @@ function gpuWeb(w, h, q, H, film) {
 async function hiresWeb() {
   if (dirty) { setupTable(); dirty = false; }
   if (glKey === 'lost' || !webArgs) return;
-  glKey = webKey(webArgs.w, webArgs.h, webArgs.q); webSrc = glc; fineY = 0;
+  glKey = webKey(webArgs.w, webArgs.h, webArgs.q); noisePass(400); webSrc = glc; fineY = 0;
   while (!rec.stop && glKey !== 'lost' && !fineStrip(HIRES, 80)) await tick();
 }
-function webRows(w, h, q, H, steps, y, n) {
+function webRows(w, h, q, H, steps, y, n, mode = 0) {
   const V = G.V, C = new Float32Array(30), L = new Float32Array(30);
   V.forEach((a, i) => { const s = Math.sqrt(1 - a[0] * a[0] - a[1] * a[1]), b = V[(i + 1) % V.length];
     C.set([a[0] / s, a[1] / s, 1 / s], 3 * i);
     const l = [a[1] - b[1], b[0] - a[0], a[0] * b[1] - a[1] * b[0]], n = Math.sqrt(l[0] * l[0] + l[1] * l[1] - l[2] * l[2]); L.set(l.map(x => x / n), 3 * i); });
   gl.viewport(0, 0, w, h); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y, w, n);
-  gl.uniform1i(glU.uK, V.length); gl.uniform1i(glU.uSteps, steps + 1); gl.uniform1i(glU.uModel, S.model === 'klein' ? 1 : 0);
+  gl.uniform1i(glU.uK, V.length); gl.uniform1i(glU.uSteps, steps + 1); gl.uniform1i(glU.uModel, S.model === 'klein' ? 1 : 0); gl.uniform1i(glU.uMode, mode);
+  if (mode) { for (const [name, dr] of [['uC2', .03], ['uC3', -.03]]) {   // the texture's tables a little bigger and a little smaller
+      const C2 = new Float32Array(30), R2 = Math.tanh(Math.max(.005, S.r + dr)), s2 = Math.sqrt(1 - R2 * R2);
+      V.forEach((a, i) => { const t = Math.atan2(a[1], a[0]); C2.set([R2 * Math.cos(t) / s2, R2 * Math.sin(t) / s2, 1 / s2], 3 * i); }); gl.uniform3fv(glU[name], C2); }
+    gl.uniform1i(glU.uDirect, glFloat ? 0 : 1); if (!glFloat) shadeU(glU); }
   gl.uniform3fv(glU.uC, C); gl.uniform3fv(glU.uL, L); gl.uniform2f(glU.uCenter, cx0 * q, (H - cy0) * q);
-  gl.uniform1f(glU.uD, D * q); gl.uniform1f(glU.uHalf, .35 * q); gl.uniform3f(glU.uInk, 0x1f / 255, 0x7a / 255, 0x1f / 255);
-  gl.uniform1f(glU.uFade, +S.wf); gl.uniform1f(glU.uHue, +S.wh); gl.uniform1f(glU.uThin, +S.wt);
+  gl.uniform1f(glU.uD, D * q); gl.uniform1f(glU.uHalf, .35 * q); gl.uniform3f(glU.uInk, ...INK());
+  gl.uniform1f(glU.uFade, +(S.wf && S.wda)); gl.uniform1f(glU.uThin, +(S.wf && S.wdw)); gl.uniform1f(glU.uPx, q);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
 // ---- state (the Manipulate's controls, plus the radius and the colored regions) ----
 const DEFAULT = { k: 5, r: .5,                        // earlier than the right-angled pentagon's stop, so play runs through it (user 2026-12-18)
-  model: 'poincare', hi: false, wf: false, wh: false, wt: false, auto: false, autoMin: 12,   // web lines by depth: lighter, by hue, thinner
-  speed: .25, from: 0.05, to: 3, pt: [0, -0.8], regions: [],
+  model: 'poincare', hi: false, wf: false, wo: 1, wda: true, wdw: true, auto: false, autoMin: 12, wn: true, ns: 1, nh: .3, nt: true, np: 1, ng: true, ag: false, agn: 'SandyTerrain', ngn: 'SandyTerrain', aun: 'SandyTerrain',   // (user 2026-12-23: "default is pentagon with desert gradient and noise on")
+    // ns, nh: the texture's scale and range of hues; ag, agn: autocolor within a gradient, and which
+    // wf: web lines by depth (deeper ones lighter and thinner, the top darker)
+  speed: .25, from: 0.05, to: 3, pt: [0, -0.8], regions: [], adv: false, kf: { g: [], w: [], c: [] },
   // a click colors its region (no orbit kept: user 2026-12-18) in the next color, which is drawn at random near the family color (the last
   // one set on the view panel's picker) after each click (user 2026-12-18)
   fam: { h: .58, s: .5, v: .97, a: 1 }, next: { h: .58, s: .5, v: .97, a: 1 } };
 const S = JSON.parse(JSON.stringify(DEFAULT));
 const r3 = x => +x.toFixed(3);
-const snap = () => ({ k: S.k, r: +S.r.toFixed(5), model: S.model, hi: S.hi ? 1 : 0, wf: +S.wf, wh: +S.wh, wt: +S.wt, auto: +S.auto, autoMin: +S.autoMin.toFixed(1), speed: +S.speed.toPrecision(3), from: +S.from.toFixed(5), to: +S.to.toFixed(5),
+const snap = () => ({ k: S.k, r: +S.r.toFixed(5), model: S.model, hi: S.hi ? 1 : 0, wf: +S.wf, wo: +S.wo.toFixed(3), wda: +S.wda, wdw: +S.wdw, ngn: S.ngn, aun: S.aun, auto: +S.auto, autoMin: +S.autoMin.toFixed(1), wn: +S.wn, ns: +S.ns.toFixed(3), nh: +S.nh.toFixed(3), nt: +S.nt, np: +S.np.toFixed(3), ng: +S.ng, ag: +S.ag, agn: S.agn, speed: +S.speed.toPrecision(3), from: +S.from.toFixed(5), to: +S.to.toFixed(5),
   regions: S.regions.map(g => ({ pt: g.pt.map(x => +x.toFixed(6)), c: hsv(g.c), f: g.f ? 1 : 0 })),
-  fam: hsv(S.fam), next: hsv(S.next), ...(S.tc ? { tc: hsv(S.tc) } : {}) });
+  fam: hsv(S.fam), next: hsv(S.next), ...(S.tc ? { tc: hsv(S.tc) } : {}), ...(S.bg ? { bg: hsv(S.bg) } : {}), ...(S.ec ? { ec: hsv(S.ec) } : {}), adv: +S.adv, ...(KT.some(t => S.kf[t].length) ? { kf: Object.fromEntries(KT.map(t => [t, S.kf[t].map(f => ({ r: +f.r.toFixed(5), v: t === 'g' || !f.v ? f.v : hsv(f.v) }))])) } : {}) });
 const hsv = c => ({ h: r3(c.h), s: r3(c.s), v: r3(c.v), a: r3(c.a ?? 1) });
 let undo = [], redo = [];
-function commit() { const s = JSON.stringify(snap()); if (undo.at(-1) !== s) { undo.push(s); if (undo.length > 200) undo.shift(); redo = []; } buttons(); remember(); }
+function commit() { kfKeep();
+  // With keyframes set, the gradient is always theirs (user 2026-12-23: "animation gradient always overrides any gradient on
+  // the noise subpanel"; asked, the user chose: at all times, also right after loading and after the texture's drop): off a
+  // keyframe a gradient picked or dropped does not hold; to change it there, add a keyframe first, then pick.
+  if (S.adv && S.kf.g.length && !rec && !kfAt('g')) { kfApply('g'); trayShow(); }
+  const s = JSON.stringify(snap()); if (undo.at(-1) !== s) { undo.push(s); if (undo.length > 200) undo.shift(); redo = []; } buttons(); remember(); }
 const remember = () => localStorage.setItem(SLUG + '-state', JSON.stringify(snap()));
 // a stored, pasted or loaded state is checked field by field: anything missing or not a finite number keeps its value
 function applyState(o) {
@@ -269,8 +633,13 @@ function applyState(o) {
   for (const st of OB.stopsFor(S.k, RMIN, RMAX())) if (Math.abs(st.r - S.r) < 2e-5) S.r = st.r;   // a saved stop (5 decimals) is the stop exactly
   if (o.model === 'poincare' || o.model === 'klein') S.model = o.model;
   if (o.hi !== undefined) S.hi = !!o.hi;
-  S.wf = !!o.wf; S.wh = !!o.wh; S.wt = !!o.wt;         // older states: plain web
-  S.auto = !!o.auto; S.autoMin = num(o.autoMin, S.autoMin, AMIN, AMAX);
+  S.wf = !!(o.wf || o.wt);                             // older states: plain web (wt: when thinner was a switch of its own)
+  S.wo = num(o.wo, 1, 0, 1); S.wda = o.wda === undefined ? true : !!o.wda; S.wdw = o.wdw === undefined ? true : !!o.wdw;
+  S.wn = !!o.wn; S.auto = !!o.auto; S.autoMin = num(o.autoMin, S.autoMin, AMIN, AMAX);
+  S.ns = num(o.ns, 1, NSMIN, NSMAX); S.nh = num(o.nh, .3, 0, 1); S.nt = o.nt === undefined ? true : !!o.nt; S.np = num(o.np, 1, NPMIN, NPMAX); S.ng = !!o.ng;
+  S.ag = !!o.ag; if (typeof o.agn === 'string') S.agn = o.agn;
+  S.ngn = typeof o.ngn === 'string' ? o.ngn : S.agn; S.aun = typeof o.aun === 'string' ? o.aun : S.agn;   // older states: one gradient for both
+  if (S.wn && S.auto) S.auto = false;                  // texture and autocolor: at most one on (user 2026-12-23)
   S.speed = num(o.speed, S.speed, SPMIN, SPMAX); S.from = num(o.from, S.from, RMIN, 3); S.to = num(o.to, S.to, RMIN, 3);
   const isPt = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && Math.hypot(...p) < 1;
   const col = (c, d) => { c = c && typeof c === 'object' ? c : {}; return { h: num(c.h, d.h, 0, 1), s: num(c.s, d.s, 0, 1), v: num(c.v, d.v, 0, 1), a: num(c.a, d.a ?? 1, 0, 1) }; };
@@ -278,6 +647,18 @@ function applyState(o) {
     ({ pt: g.pt.slice(), c: col(g.c, { h: 0, s: .55, v: .95, a: 1 }), f: g.f === undefined ? 1 : +!!g.f }));   // older states: regions only
   if (o.fam) S.fam = col(o.fam, S.fam); if (o.next) S.next = col(o.next, S.next);
   S.tc = o.tc ? col(o.tc, { h: .33, s: .6, v: .8, a: 1 }) : null;   // the table's own color, or none (the notebook's green)
+  // the background's and the web's (the edges') own colors, or none (dark; the notebook's green): user 2026-12-23
+  S.bg = o.bg ? col(o.bg, { h: 0, s: 0, v: .1, a: 1 }) : null; S.ec = o.ec ? col(o.ec, { h: .33, s: .75, v: .48, a: 1 }) : null;
+  const okG = g => typeof g === 'string' || (Array.isArray(g) && g.length === 17 && g.every(x => /^#[0-9a-f]{6}$/i.test(x)));
+  // keyframes: three lines of them (the regions' gradient, the web's color, the center's). An older state's single line
+  // (each key a gradient and colors together) is read into the three; its background colors are dropped.
+  { const kf = { g: [], w: [], c: [] }, okR = f => f && Number.isFinite(+f.r), hc = (c, d) => c ? col(c, d) : null; S.adv = !!o.adv;
+    if (Array.isArray(o.kf)) { for (const f of o.kf.filter(okR).slice(0, 40)) { if (okG(f.g)) kf.g.push({ r: +f.r, v: f.g }); if (f.ec) kf.w.push({ r: +f.r, v: col(f.ec, { h: .33, s: .75, v: .48, a: 1 }) }); if (f.tc) kf.c.push({ r: +f.r, v: col(f.tc, { h: .33, s: .6, v: .8, a: 1 }) }); }
+      if (kf.g.length || kf.w.length || kf.c.length) S.adv = true; }
+    else if (o.kf && typeof o.kf === 'object') for (const t of KT) for (const f of (Array.isArray(o.kf[t]) ? o.kf[t] : []).filter(okR).slice(0, 40))
+      if (t === 'g' ? okG(f.v) : true) kf[t].push({ r: +f.r, v: t === 'g' ? f.v : hc(f.v, { h: .33, s: .7, v: .6, a: 1 }) });
+    for (const t of KT) kf[t].sort((a, b) => a.r - b.r); S.kf = kf; }
+  KFG = null; if (kfAny()) kfApply();                  // a loaded state shows its keyframes' colors at once
   cgsUI.closePopMenu();
   sides.set(S.k); models.set(S.model); syncWeb(); syncControls(); syncColor(); recButton(); dirty = true; buttons(); remember();
 }
@@ -348,29 +729,47 @@ let cellBudget = 0;                                  // ms left this frame for r
 // points of the disk are tried on finer and finer grids, skipping those already in a colored cell (a small mask, Klein);
 // when the table changes, the orbits already found are found again from their words first (OB.fixed), so colors stay
 // through the animation. Drawn on a layer of its own, only the new orbits each frame.
-const AMIN = 4, AMAX = 80;
+const AMIN = 4, AMAX = 80, NSMIN = .1436, NSMAX = 1.587;   // the grain slider: first .25 to 4; then its finest third cut off and a fifth more added at the coarse end (user 2026-12-23)
+// autocolor within a gradient (user 2026-12-23): the kit's preloaded gradients; an orbit's place along the picked one is its hash
+let KFG = null;                                      // color keyframes: the gradient now mixed between two of them (see kfApply)
+let GRADS = []; cgsUI.gradients().then(l => { GRADS = l; });
+const autoGrad = () => S.ag ? KFG || GRADS.find(g => g.name === (S.aun || S.agn)) || GRADS[0] : null;
+const noiseGrad = () => S.ng ? KFG || GRADS.find(g => g.name === (S.ngn || S.agn)) || GRADS[0] : null;   // the texture within a gradient: its own switch and pick
 const maskCv = document.createElement('canvas'), MS = 320; maskCv.width = maskCv.height = MS;
 const maskCtx = maskCv.getContext('2d', { willReadFrequently: true });
 const autoCv = document.createElement('canvas'), autoCtx = autoCv.getContext('2d');
-let A = { key: '', list: [] }, maskData = null, layerKey = '', layerN = 0;
+let A = { key: '', list: [], small: [] }, maskData = null, layerKey = '', layerN = 0;
 // As the web's depth: coarser while the radius moves on screen (regions twice as wide, grids to 48, 8 ms a frame), full when
 // it rests, and for a saved video every frame is searched to the end (user 2026-12-22)
-function autoStep(ms, coarse) {
-  const t0 = performance.now(), steps = Math.min(cellDepth(), 400) + 1, least = S.autoMin * (coarse ? 2 : 1), key = [gen, S.k, least, steps, +coarse].join();
-  if (A.key !== key) { const old = A.k === S.k ? A.list.map(o => o.w).concat((A.carry || []).slice(A.ci)) : [];
-    A = { key, k: S.k, list: [], ids: new Set(), carry: old, ci: 0, lv: 0, i: 0, cells: 0, done: false };
+function autoStep(ms, coarse, amin = S.autoMin) {
+  const t0 = performance.now(), steps = Math.min(cellDepth(), 400) + 1, least = amin * (coarse ? 2 : 1), key = [gen, S.k, least, steps, +coarse].join();
+  if (A.key !== key) { const same = A.k === S.k && A.min === amin, kept = same ? A.list.map(o => o.w).concat((A.carry || []).slice(A.ci, Math.max(A.ci, A.nKept || 0))) : [], old = same ? kept.concat(A.small) : [];
+    // while the radius moves the grids are not begun again each frame but gone on with, round and round, so that regions
+    // that appear or grow past the least size are found as they do (user 2026-12-22); A.small: those not far under it,
+    // looked at again each frame
+    A = { key, k: S.k, min: amin, nKept: kept.length, list: [], small: [], ids: new Set(), carry: old, ci: 0, lv: same && coarse ? A.lv || 0 : 0, i: same && coarse ? A.i || 0 : 0, tried: 0, cells: 0, done: false };
     maskCtx.clearRect(0, 0, MS, MS); maskData = null; layerKey = ''; }
   if (A.done) return;
   const minW = least / D0, levels = [12, 24, 48, 96, 192].filter((n, j) => !j || (n <= 4 * D0 / least && !(coarse && n > 48)));
+  const total = levels.reduce((a, n) => a + n * n, 0);
   const mark = cells => { maskCtx.beginPath(); for (const c of cells) { c.forEach((q, j) => maskCtx[j ? 'lineTo' : 'moveTo']((q[0] + 1) * MS / 2, (1 - q[1]) * MS / 2)); maskCtx.closePath(); } maskCtx.fill(); maskData = null; };
-  const add = (p, w) => { const nm = OB.orbitName(w, S.k); if (A.ids.has(nm.id)) return; A.ids.add(nm.id);
-    const cells = OB.forwardCells(G, p, steps, 3000, 40); if (!cells.length || OB.widthOf(cells[0]) < minW) return;
-    A.list.push({ w, hue: nm.hue, cells }); A.cells += cells.length;
-    mark(cells); };
-  while (performance.now() - t0 < ms && A.cells < 40000) {
-    if (A.ci < A.carry.length) { const w = A.carry[A.ci++], f = OB.fixed(G, w); if (f) add(f, w); continue; }
-    if (A.lv >= levels.length) { A.done = true; break; }
+  // An orbit once colored stays colored as the radius moves, as a region the user colored does (user 2026-12-22: "autocolors
+  // need to persist just like chosen ones"): kept (found again by its word) it is dropped only as those are, when it is gone,
+  // under 3 px wide or at the edge. The least size is for finding new ones.
+  const add = (p, w, kept) => { const nm = OB.orbitName(w, S.k); if (A.ids.has(nm.id)) return; A.ids.add(nm.id);
+    if (kept && 1 - p[0] * p[0] - p[1] * p[1] < 4e-4) return;
+    const c0 = OB.cell(G, p, steps), wd = c0.length ? OB.widthOf(c0) : 0;
+    if (wd < (kept ? Math.min(minW, 3 / D0) : minW)) { if (!kept && wd > minW / 3) A.small.push(w); return; }
+    const cells = OB.forwardCells(G, p, steps, coarse ? 300 : 3000, coarse ? 8 : 40); if (!cells.length) return;
+    A.list.push({ w, p, hue: nm.hue, cells }); A.cells += cells.length; mark(cells); };
+  const keepMs = coarse ? Math.max(ms, 30) : ms;        // while moving: the colored orbits first, all of them if 30 ms will do
+  while (A.ci < A.carry.length && performance.now() - t0 < keepMs && A.cells < 40000) { const w = A.carry[A.ci], f = OB.fixed(G, w), kept = A.ci < A.nKept; A.ci++; if (f) add(f, w, kept); }
+  const t1 = Math.max(t0 + ms, performance.now() + (coarse ? 3 : 0));   // while moving, 3 ms for new regions whatever the old ones took
+  while (performance.now() < t1 && A.cells < 40000) {
+    if (A.tried >= total) { A.done = true; break; }
+    if (A.lv >= levels.length) { A.lv = 0; A.i = 0; }
     const n = levels[A.lv], i = A.i++; if (i >= n * n) { A.lv++; A.i = 0; continue; }
+    A.tried++;
     const x = ((i % n) + .5) / n * 2 - 1, y = ((i / n | 0) + .5) / n * 2 - 1; if (x * x + y * y > .98) continue;
     const kp = poinc2klein([x, y]); if (inside(kp)) continue;
     if (!maskData) maskData = maskCtx.getImageData(0, 0, MS, MS).data;
@@ -381,25 +780,139 @@ function autoStep(ms, coarse) {
   }
   if (A.cells >= 40000) A.done = true;
 }
+// ---- whole regions for the texture (see FRAG2). The finder is autocolor's (autoStep; the two are never on together), with
+// regions down to TEXMIN px wide. For each orbit found (its word w): the hash the first pass would give it (the same sums,
+// so its smaller copies, left to the first pass, match), and for each copy its polygon, its middle, and the turn that takes
+// it onto the orbit's one copy read (the one whose last 40 vertices, as a number, are least: the first pass's choice).
+const TEXMIN = 4, NOCELLS = /[?&]nocells\b/.test(location.search);
+const mixu32 = x => { x = Math.imul(x, 2654435761); x ^= x >>> 15; x = Math.imul(x, 2246822519); x ^= x >>> 13; x = Math.imul(x, 3266489917); x ^= x >>> 16; return x >>> 0; };
+function orbitHash(w, k) { const n = w.length, d = w.map((x, i) => (w[(i + 1) % n] - x + k) % k); let h = 0;
+  for (let i = 0; i < n; i++) h = (h + mixu32(d[i] * 100 + d[(i + 1) % n] * 10 + d[(i + 2) % n] + 1)) >>> 0;
+  return mixu32((h ^ Math.imul(n, 2654435769)) >>> 0); }
+// A strip (see FRAG2): a region with a word that reaches the circle at infinity. Its way back to itself, M, the word's
+// half-turns one after another, slides it along an axis: M has eigenvalues e^L, 1, e^-L; the 1's vector N is the normal of
+// the axis's plane, the other two (null vectors) the axis's ends. Each copy gets them carried to it. p0: a point of it.
+function stripOf(w, p0) { const n = w.length; if (!p0 || n > 200) return null;
+  const c0 = OB.cell(G, p0, Math.min(cellDepth(), 400) + 1); if (!c0.length || !OB.inCell(c0, p0) || !c0.some(v => v[2])) return null;
+  const mul = (A, B) => A.map(r => [0, 1, 2].map(c => r[0] * B[0][c] + r[1] * B[1][c] + r[2] * B[2][c])), mv = (M, v) => M.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+  const ap = (M, p) => { const q = mv(M, [p[0], p[1], 1]); return [q[0] / q[2], q[1] / q[2]]; }, md = (a, b) => a[0] * b[0] + a[1] * b[1] - a[2] * b[2];
+  let P = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]; const Ps = []; for (let j = 0; j < n; j++) { Ps.push(P); P = mul(G.mats[w[j]], P); }
+  const M = P, tr = M[0][0] + M[1][1] + M[2][2]; if (!(tr > 3 + 1e-6 && tr < 1e6) || !OB.inCell(c0, ap(M, p0))) return null;   // a slide, and of this region onto itself
+  const A = M.map((r, i) => r.map((x, j) => x - (i === j))), cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  let N = null, best = 0; for (const [i, j] of [[0, 1], [0, 2], [1, 2]]) { const c = cr(A[i], A[j]), m = Math.hypot(...c); if (m > best) { best = m; N = c; } }
+  if (!N) return null; const nn = md(N, N); if (!(nn > 0)) return null; N = N.map(x => x / Math.sqrt(nn));
+  { const r = mv(M, N); if (Math.hypot(r[0] - N[0], r[1] - N[1], r[2] - N[2]) > 1e-6 * tr) return null; }
+  // a point A0 of the axis and the axis's direction E there; the ends are A0 + E and A0 - E
+  const e = [0, 0, 1], k0 = md(e, N); let A0 = e.map((x, i) => x - k0 * N[i]); const a2 = -md(A0, A0); if (!(a2 > 0)) return null; A0 = A0.map(x => x / Math.sqrt(a2));
+  const x = cr(N, A0); let E = [x[0], x[1], -x[2]]; const e2 = md(E, E); if (!(e2 > 0)) return null; E = E.map(v => v / Math.sqrt(e2));
+  let vp = A0.map((v, i) => v + E[i]), vm = A0.map((v, i) => v - E[i]); const lam = mv(M, vp)[2] / vp[2]; if (lam < 1) [vp, vm] = [vm, vp];
+  const L = Math.abs(Math.log(lam)); if (!(L > 1e-3 && L < 40)) return null;
+  const cells = Ps.map(Pj => { let mx = 0; for (const r of Pj) for (const v of r) mx = Math.max(mx, Math.abs(v));
+    const pt = ap(Pj, p0), poly = c0.map(v => { const q = ap(Pj, v); if (v[2]) { const l = Math.hypot(q[0], q[1]); q[0] /= l; q[1] /= l; } q[2] = v[2]; return q; });
+    // (not a copy carried by numbers too large to keep it in single precision, nor one that has come out wrong)
+    const bad = mx > 3000 || !(pt[0] * pt[0] + pt[1] * pt[1] < 1) || !OB.inCell(poly, pt) || poly.some(q => !q[2] && q[0] * q[0] + q[1] * q[1] > 1 + 1e-9);
+    return { a: OB.klein2poinc(pt), poly, bad, N: mv(Pj, N), vp: mv(Pj, vp), vm: mv(Pj, vm) }; });
+  // its hash: the one the first pass gives everything that reaches infinity (one calm family of colors, see tex), so the
+  // small copies left to the first pass are of the same colors
+  return { strip: true, cells, kind: -2, L, hash: 0x9e3779b9, inr: 0, beta: 0 }; }
+// The middle of a region's way back to itself when it is not in the region: the outer regions, which reach the circle at
+// infinity, come back turned about a point inside the table (user 2026-12-23: "a seamless perlin texture for the
+// non-compact regions that meet infinity and seem to have discrete orbits"). M: the word's half-turns one after another;
+// a turn has trace 1 + 2 cos(angle), and its fixed vector is found as billiards.js fixed finds one.
+function turnCentre(w) { if (w.length > 400) return null; let M = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (const i of w) { const R = G.mats[i]; M = R.map(r => [0, 1, 2].map(c => r[0] * M[0][c] + r[1] * M[1][c] + r[2] * M[2][c])); }
+  const tr = M[0][0] + M[1][1] + M[2][2]; if (!(tr < 3 - 1e-9 && tr > -1.000001)) return null;
+  const A = M.map((r, i) => r.map((x, j) => x - (i === j))), cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  let N = null, best = 0; for (const [i, j] of [[0, 1], [0, 2], [1, 2]]) { const c = cr(A[i], A[j]), m = Math.hypot(...c); if (m > best) { best = m; N = c; } }
+  if (!N || !(N[0] * N[0] + N[1] * N[1] < N[2] * N[2] * (1 - 1e-9))) return null; return [N[0] / N[2], N[1] / N[2]]; }
+const STRIPS = !/[?&]nostrips\b/.test(location.search);   // the cylinder for a region slid along an axis (stripOf); ?nostrips turns it off
+function texOf(w, p0) { const n = w.length; if (n > 4000) return null; let f = OB.fixed(G, w), out = false;
+  if (!f) { f = p0 ? turnCentre(w) : null; out = true; if (!f) return STRIPS ? stripOf(w, p0) : null; }
+  const c0 = OB.cell(G, out ? p0 : f, Math.min(cellDepth(), 400) + 1); if (!c0.length || !OB.inCell(c0, out ? p0 : f)) return null;
+  // Only regions this can be trusted for (user 2026-12-23, of a square at r = 0.1895: "whatever is happening here is totally
+  // wrong": a sliver at the rim, taken for a periodic region 1028 steps long, was carried round by matrices too large to
+  // keep it, and its copies came out as huge polygons over everything). So: no region that reaches the circle at infinity
+  // (a periodic region never does); the middle must come back to itself after the word; and each copy must be the size its
+  // place in the disk says (below).
+  if (!out && c0.some(v => v[2])) return null;
+  const mul = (A, B) => { const M = A.map(r => [0, 1, 2].map(c => r[0] * B[0][c] + r[1] * B[1][c] + r[2] * B[2][c])); let s = 1; for (const r of M) for (const x of r) s = Math.max(s, Math.abs(x)); return s > 1e3 ? M.map(r => r.map(x => x / s)) : M; };
+  const ap = (M, p) => { const T = M[2][0] * p[0] + M[2][1] * p[1] + M[2][2]; return [(M[0][0] * p[0] + M[0][1] * p[1] + M[0][2]) / T, (M[1][0] * p[0] + M[1][1] * p[1] + M[1][2]) / T]; };
+  const k2p = OB.klein2poinc, u0 = [f[0] + 1e-3 * (1 - f[0] * f[0] - f[1] * f[1]), f[1]];
+  // the angle at which the point z is seen from a, a moved to the middle of the disk without turning (Poincaré)
+  const seen = (a, z) => { const dx = z[0] - a[0], dy = z[1] - a[1], dr = 1 - (a[0] * z[0] + a[1] * z[1]), di = -(a[0] * z[1] - a[1] * z[0]); return Math.atan2(dy * dr - dx * di, dx * dr + dy * di); };
+  let P = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]; const cells = [];
+  for (let j = 0; j < n; j++) { const a = k2p(ap(P, f)); if (!(a[0] * a[0] + a[1] * a[1] < 1)) return null;
+    cells.push({ a, pt: out ? ap(P, p0) : null, ang: seen(a, k2p(ap(P, u0))), poly: c0.map(v => { const q = ap(P, v); if (v[2]) { const l = Math.hypot(q[0], q[1]); q[0] /= l; q[1] /= l; } q[2] = v[2]; return q; }) });
+    P = mul(G.mats[w[j]], P); }
+  { const g = ap(P, f); if (!(Math.hypot(g[0] - f[0], g[1] - f[1]) < 1e-6 * (1 - f[0] * f[0] - f[1] * f[1]))) return null; }
+  const far = c => { let m = 0; for (const v of c.poly) { const q = k2p(v); m = Math.max(m, Math.hypot(q[0] - c.a[0], q[1] - c.a[1])); } return m / (1 - c.a[0] * c.a[0] - c.a[1] * c.a[1]); };
+  const R0 = far(cells[0]); for (const c of cells) c.bad = !(far(c) < 2.5 * R0);   // a copy's size over (1 - |a|²) is all but the same for every copy
+  // (an outer region's copy, its middle elsewhere: it must hold its own point, and lie in the disk)
+  if (out) for (const c of cells) c.bad = !(c.pt[0] * c.pt[0] + c.pt[1] * c.pt[1] < 1) || !OB.inCell(c.poly, c.pt) || c.poly.some(q => !q[2] && q[0] * q[0] + q[1] * q[1] > 1 + 1e-9);
+  let th = seen(cells[0].a, k2p(ap(P, u0))) - cells[0].ang; th = ((th % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  let kind = -1; if (Math.min(th, 2 * Math.PI - th) < 1e-7) kind = 1;
+  else for (let m = 2, mm = Math.floor(depth() / n); m <= mm; m++) { const x = m * th / (2 * Math.PI); if (Math.abs(x - Math.round(x)) < 1e-6 * m) { kind = m; break; } }
+  let J = 0; const less = (a, b) => { for (let i = 0; i < 40; i++) { const x = w[(((a - 40 + i) % n) + n) % n], y = w[(((b - 40 + i) % n) + n) % n]; if (x !== y) return x < y; } return false; };
+  for (let j = 1; j < n; j++) if (less(j, J)) J = j;
+  const b = cells[J].a, pv = c0.map(v => k2p(v)), a0 = cells[0].a; let r0 = 1e9;
+  c0.forEach((v, i) => { if (v[2]) return; const A = pv[i], B = pv[(i + 1) % pv.length], ex = B[0] - A[0], ey = B[1] - A[1], l2 = ex * ex + ey * ey || 1e-30;
+    const t = Math.max(0, Math.min(1, ((a0[0] - A[0]) * ex + (a0[1] - A[1]) * ey) / l2)); r0 = Math.min(r0, Math.hypot(a0[0] - A[0] - t * ex, a0[1] - A[1] - t * ey)); });
+  for (const c of cells) c.phi = cells[J].ang - c.ang;
+  // (beta: the direction the sectors of a turned region were folded about, before the cone; written to the records, not read)
+  return { cells, kind, out, hash: orbitHash(w, S.k), beta: Math.atan2(-b[1], -b[0]), inr: r0 / (1 - a0[0] * a0[0] - a0[1] * a0[1]) }; }
+const idCv = document.createElement('canvas'), idCtx = idCv.getContext('2d');
+const TX = { key: '', gk: '', n: 0, items: 0, ver: 0, drawn: -1, up: -1, data: new Float32Array(1024 * 160 * 4), tex: null };
+function texCells(w, h, q, H, film) {
+  if (NOCELLS) return;
+  autoStep(film ? 40 : moving() ? 8 : 12, moving() && !film, TEXMIN);   // (a video's frame: 40 ms, mostly the regions of the frame before, found again by their words)
+  const gk = [gen, S.model, w, h, q, cx0, cy0, D].join(), key = A.key + '|' + gk;
+  if (key !== TX.key) { TX.key = key; TX.gk = gk; TX.n = 0; TX.items = 0; TX.ver++; if (idCv.width !== w || idCv.height !== h) { idCv.width = w; idCv.height = h; }
+    idCtx.setTransform(1, 0, 0, 1, 0, 0); idCtx.clearRect(0, 0, w, h); }
+  if (TX.items >= A.list.length) return;
+  idCtx.setTransform(q, 0, 0, q, 0, 0); pen = idCtx; const fresh = [], d = TX.data, kl = S.model === 'klein';
+  for (; TX.items < A.list.length; TX.items++) { const o = A.list[TX.items]; if (o.tx === undefined) o.tx = texOf(o.w, o.p); const t = o.tx; if (!t) continue;
+    for (const c of t.cells) { const s = 1 - c.a[0] * c.a[0] - c.a[1] * c.a[1], inr = t.strip || t.out ? 100 : t.inr * s * D; if (c.bad || inr < 1.2 || TX.n >= 40000) continue;
+      const i = TX.n++, id = i + 1, e = 16 * i, ad = kl ? OB.poinc2klein(c.a) : c.a;
+      d[e] = (cx0 + D * ad[0]) * q; d[e + 1] = (H - cy0 + D * ad[1]) * q; d[e + 2] = s; d[e + 3] = t.kind;
+      d[e + 4] = c.a[0]; d[e + 5] = c.a[1]; d[e + 6] = Math.cos(c.phi); d[e + 7] = Math.sin(c.phi);
+      d[e + 8] = t.hash & 65535; d[e + 9] = t.hash >>> 16; d[e + 10] = Math.cos(t.beta); d[e + 11] = Math.sin(t.beta); d[e + 12] = inr;
+      if (t.strip) { d[e] = c.N[0]; d[e + 1] = c.N[1]; d[e + 2] = c.N[2]; d[e + 4] = c.vp[0]; d[e + 5] = c.vp[1]; d[e + 6] = c.vp[2]; d[e + 7] = t.L; d[e + 10] = c.vm[0]; d[e + 11] = c.vm[1]; d[e + 13] = c.vm[2]; }
+      pen.fillStyle = `rgb(${id & 255},${(id >> 8) & 255},${id >> 16})`; pen.beginPath(); cellPath(c.poly); pen.fill(); fresh.push(c.poly); } }
+  // a 2 px line rubbed out along every wall: the pixels a fill's soft edge has mixed two numbers in (those go to the first pass)
+  if (fresh.length) { pen.globalCompositeOperation = 'destination-out'; pen.lineWidth = 2 / q; pen.beginPath(); fresh.forEach(cellPath); pen.stroke(); pen.globalCompositeOperation = 'source-over'; TX.ver++; }
+  pen = ctx;
+}
+// the two textures the second pass reads them from (units 2 and 3); false when there are none for this table and view
+function texUpload(w, h, q) { TX.drawn = TX.ver;
+  if (NOCELLS || !glFloat || !TX.n || TX.gk !== [gen, S.model, w, h, q, cx0, cy0, D].join()) return false;
+  if (!TX.tex) { TX.tex = [gl.createTexture(), gl.createTexture()]; for (const t of TX.tex) { gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); } TX.up = -1; }
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, TX.tex[0]);
+  if (TX.up !== TX.ver) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, idCv); }
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, TX.tex[1]);
+  if (TX.up !== TX.ver) { const rows = Math.ceil(TX.n / 256); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1024, rows, 0, gl.RGBA, gl.FLOAT, TX.data.subarray(0, 1024 * rows * 4)); TX.up = TX.ver; }
+  gl.activeTexture(gl.TEXTURE0); return true; }
 function autoDraw(W, H, dpr) {
-  const key = [A.key, S.model, W, H, dpr, cx0, cy0, D].join();
+  const gr = autoGrad(), key = [A.key, S.model, W, H, dpr, cx0, cy0, D, gr ? gr.name + gr.stops : ''].join();
   if (key !== layerKey) { layerKey = key; layerN = 0; if (autoCv.width !== W * dpr || autoCv.height !== H * dpr) { autoCv.width = W * dpr; autoCv.height = H * dpr; }
     autoCtx.setTransform(dpr, 0, 0, dpr, 0, 0); autoCtx.clearRect(0, 0, W, H); }
-  pen = autoCtx;
-  for (; layerN < A.list.length; layerN++) { const o = A.list[layerN]; pen.fillStyle = css({ h: o.hue, s: .42, v: .97 }); pen.beginPath(); o.cells.forEach(cellPath); pen.fill(); }
+  pen = autoCtx;                                     // colors far apart: hue, strength and lightness all from the orbit's hash
+  for (; layerN < A.list.length; layerN++) { const o = A.list[layerN]; pen.fillStyle = gr ? `rgb(${cgsUI.gradientAt(gr, o.hue)})` : css({ h: o.hue, s: .35 + .5 * ((o.hue * 7.31) % 1), v: .62 + .38 * ((o.hue * 13.7) % 1) }); pen.beginPath(); o.cells.forEach(cellPath); pen.fill(); }
   pen = ctx; ctx.drawImage(autoCv, 0, 0, W, H);
 }
 function draw(film = false) {
   cellBudget = 12;
   const dpr = devicePixelRatio || 1, W = stage.clientWidth, H = stage.clientHeight;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); stage.style.background = S.bg ? BG() : '';
   const top = innerWidth < 700 ? 64 : 0;            // phone: keep the disk under the title
   D0 = Math.max(1, Math.min(W, H - top) / 2 - 10); mx0 = W / 2; my0 = top + (H - top) / 2;
   D = D0 * view.z; cx0 = mx0 - D * view.x; cy0 = my0 + D * view.y;   // zoomed: the disk point view.x, view.y sits mid-view
   if (dirty) { setupTable(); if (!gl) web = buildWeb(); dirty = false; }
   // disk
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx0, cy0, D, 0, 7); ctx.fill();
+  if (gl) { const q = moving() ? Math.min(dpr, 1) : dpr; if (S.wn && glFloat && !S.auto) texCells(Math.round(W * q), Math.round(H * q), q, H, film); gpuWeb(Math.round(W * q), Math.round(H * q), q, H, film);   // worked out here, drawn below
+    if (S.wn && noiseOK) ctx.drawImage(noiseCv, 0, 0, W, H); }
   // autocolor, under everything else; then the colored regions, under the web
   if (S.auto) { autoStep(film ? (rec && rec.hi ? 8000 : 2500) : moving() ? 8 : 12, moving() && !film); autoDraw(W, H, dpr); }
   for (const g of S.regions) { if (!g.f) continue; const cells = cellsOf(g); if (!cells.length) continue; ctx.fillStyle = css(g.c); ctx.beginPath(); cells.forEach(cellPath); ctx.fill(); }
@@ -414,8 +927,10 @@ function draw(film = false) {
     if (orbitCells.length) { ctx.fillStyle = css({ ...S.next, a: 1 }); ctx.beginPath(); orbitCells.forEach(cellPath); ctx.fill(); } }
   else if (orbitCells.length) { orbitCells = []; orbitKey = ''; }
   // web: from the GPU (at screen-pixel size while the radius moves), or the CPU's segments
-  if (gl) { const q = moving() ? Math.min(dpr, 1) : dpr; gpuWeb(Math.round(W * q), Math.round(H * q), q, H, film); ctx.drawImage(webSrc, 0, 0, W, H); }
-  else { ctx.lineWidth = .7; ctx.strokeStyle = '#1f7a1f'; ctx.beginPath(); for (const [a, b] of web) geo(a, b); ctx.stroke(); }
+  ctx.globalAlpha = S.wf ? S.wo : 1;                 // the web's opacity: an option of web by depth (user 2026-12-23)
+  if (gl) ctx.drawImage(webSrc, 0, 0, W, H);
+  else { ctx.lineWidth = .7; ctx.strokeStyle = `rgb(${INK().map(x => Math.round(255 * x))})`; ctx.beginPath(); for (const [a, b] of web) geo(a, b); ctx.stroke(); }
+  ctx.globalAlpha = 1;
   // table green; cone lines blue (backward) and red (forward)
   const V = G.V;
   ctx.beginPath(); ctx.moveTo(...toScr(disp(V[0]))); V.forEach((v, i) => geo(v, V[(i + 1) % V.length], false)); ctx.closePath();
@@ -428,8 +943,11 @@ function draw(film = false) {
   ctx.strokeStyle = '#999'; ctx.beginPath(); ctx.arc(cx0, cy0, D, 0, 7); ctx.stroke();
   // Option held: the orbit of the point under the mouse itself, as dots, in place of its regions (user 2026-12-19)
   if (showOrbit && optDown && !film) { const pk = gen + '|' + kp + '|' + cellDepth();
-    if (pk !== ptsKey) { ptsKey = pk; const h = OB.cell(G, kp, cellDepth() + 1);   // up to its period: one dot per region (user 2026-12-19)
-      orbitPts = OB.orbit(G, kp, OCAP, 1, h.length && OB.inCell(h, kp) ? h : null); }
+    // The whole orbit, on past its first way back into its region, until the point itself is back (or OPT_CAP points):
+    // in a region that comes back turned the dots go round and round, a ring of them in every copy (user 2026-12-23: "I
+    // see one copy of the mouse point in each region. If those orbits continue, show them. If they do not, the texture
+    // mapping is incorrect". Before: one dot per region, user 2026-12-19)
+    if (pk !== ptsKey) { ptsKey = pk; orbitPts = OB.orbit(G, kp, OPT_CAP, 1, null); }
     dots(orbitPts, ...dotShades(kp)); }
   else if (orbitPts.length) { orbitPts = []; ptsKey = ''; }
 }
@@ -457,6 +975,130 @@ function dots(orbit, shade, ring = null) {
 // a new radius: the colored regions' points are carried along to it in steps of at most 0.01, each step moving them to the
 // middle of their regions in that step's table (billiards.js carry: a periodic region is found again by its word, exactly;
 // others glide, as track). A region that can't be followed with confidence is dropped: gone, too small, at the edge.
+// ---- color keyframes (user 2026-12-23: "in the animation palette, add the ability to add keyframes for the color or
+// gradient"; then: "make the colors (always solid) of the central polygons and the web both be key framable too. To do
+// this, make a toggle between 'basic' slider (just start and stop) and the 'advanced' one; the advanced one can take keys
+// for those three color (regions, web, center) make simple little icons to go to the left of each row of keys; this is all
+// in its own subpalette"). Three lines of keys, each its own: g, the regions' gradient; w, the web's color; c, the center
+// polygon's. A key is a radius and a value. In advanced, every move of the radius (slider, animation, video) sets each of
+// the three to the mix of its two keys about the radius (before its first and after its last: that one's); a line with
+// no keys leaves its color alone. In basic the keys are kept but nothing follows them. KFG: the gradient now mixed (null:
+// the one picked). The switch and its rows are the kit's switch with options (its subpanel under the well).
+const KT = ['g', 'w', 'c'], KFTOL = 1e-4, DEF = { w: [31, 122, 31], c: [128, 228, 128] }, KFS = { w: 'ec', c: 'tc' };
+const rgb2hsv = ([r, g, b]) => { r /= 255; g /= 255; b /= 255; const v = Math.max(r, g, b), d = v - Math.min(r, g, b); let h = 0;
+  if (d) h = v === r ? ((g - b) / d + 6) % 6 : v === g ? (b - r) / d + 2 : (r - g) / d + 4; return { h: h / 6, s: v ? d / v : 0, v, a: 1 }; };
+const kfStops = g => Array.isArray(g) ? g : (GRADS.find(x => x.name === g) || GRADS[0] || { stops: Array(17).fill('#888888') }).stops;
+const kfVal = t => t === 'g' ? (KFG ? KFG.stops.slice() : S.agn) : (S[KFS[t]] ? { ...S[KFS[t]] } : null);   // what a key of line t would hold now
+const kfEq = (t, a, b) => JSON.stringify(t === 'g' || !a ? a : hsv(a)) === JSON.stringify(t === 'g' || !b ? b : hsv(b));
+const kfAt = t => S.adv ? S.kf[t].find(f => Math.abs(f.r - S.r) < KFTOL) : undefined;
+const kfAny = () => S.adv && KT.some(t => S.kf[t].length);
+function kfApply(only) { if (!S.adv) { KFG = null; return; }
+  const hex = c => '#' + c.map(x => Math.round(x).toString(16).padStart(2, '0')).join(''), un = h => [1, 3, 5].map(j => parseInt(h.slice(j, j + 2), 16));
+  for (const t of KT) { if (only && t !== only) continue; const K = S.kf[t]; if (!K.length) { if (t === 'g') KFG = null; continue; }
+    const i = K.findIndex(f => f.r >= S.r), at = kfAt(t), b = at || K[i < 0 ? K.length - 1 : i], a = at || K[i < 0 ? K.length - 1 : Math.max(0, i - 1)];   // on a key: its value exactly
+    const u = a === b || b.r - a.r < 1e-9 ? 0 : Math.max(0, Math.min(1, (S.r - a.r) / (b.r - a.r))), mix = (x, y) => x.map((v, j) => v + (y[j] - v) * u);
+    if (t === 'g') { if (typeof a.v === 'string' && (u === 0 || a.v === b.v)) { S.agn = S.ngn = S.aun = a.v; KFG = null; }
+      else if (typeof b.v === 'string' && u === 1) { S.agn = S.ngn = S.aun = b.v; KFG = null; }
+      else { const A = kfStops(a.v), B = kfStops(b.v); KFG = { name: 'kf', stops: A.map((h, j) => hex(mix(un(h), un(B[j])))) }; } }
+    else { const rgb = c => c ? hsv2rgb(c.h, c.s, c.v).map(x => 255 * x) : DEF[t];
+      S[KFS[t]] = !a.v && !b.v ? null : u === 0 ? a.v && { ...a.v } : u === 1 ? b.v && { ...b.v } : rgb2hsv(mix(rgb(a.v), rgb(b.v))); } } }
+// On a key, a change of its color or gradient is the key's at once, no press needed (user 2026-12-23: "when a color key
+// is selected (or slider is there) when color or gradient is selected, update the key, so that it can be edited"): every
+// commit looks.
+function kfKeep() { if (rec || !S.adv) return; let ch = false;
+  for (const t of KT) { const f = kfAt(t); if (!f) continue; const v = kfVal(t); if (!kfEq(t, f.v, v)) { f.v = v; ch = true; } } if (ch) kfRows(); }
+// the gradient tray shows the gradient in use: on a keyframe, that keyframe's (user 2026-12-23: "highlight selected gradient
+// when keyframe selected"); between two keyframes of different gradients it is a mix, and none is lit
+function trayShow() { let t; try { t = gradTray; } catch { return; }   // (not yet made when the page first builds)
+  t.ready.then(() => { t.set(KFG ? '' : S.agn); gradStrip(); }); }
+// The gradient in use, shown on the color panel as a strip; a press on it, a drag along it or letting go on it takes the
+// color there as the current color (user 2026-12-23: "when a gradient is selected from palette, show the gradient in the
+// color panel, and allow selection from it, by clicking", "dragging or releasing").
+const gradNow = () => KFG || GRADS.find(g => g.name === S.agn) || GRADS[0] || null;
+function gradStrip() { const g = gradNow(); if (g) $('gradpick').style.background = cgsUI.gradientCss(g); }
+// A color chosen (on the picker or from the strip) is also the selected key's, as a gradient picked is the gradient key's
+// (user 2026-12-23: "same thing on all keys as for the gradient fill: when color updated, so is selected key"): the
+// selected key is the one the radius is on in the row last touched, the web's or the center's.
+// A color chosen that went into no key is held for HOLD_MS (user 2026-12-23: "allow some persistence in color selection so
+// can move from key in noise, get color from grad, then click on key in poly putting in color"): a press on a key of the
+// web's row or the center's within that time puts it in that key (and each such press holds it as long again, for the
+// next key). A color that did go into a key is not held, so going
+// on to look at another key does not paint it.
+const HOLD_MS = 30000; let held = null;
+const heldColor = () => held && performance.now() - held.at < HOLD_MS ? held.c : null;
+function colorToKey(c) { const v = { h: c.h, s: c.s, v: c.v, a: 1 };
+  if (!S.adv || rec || kfSelT === 'g' || !kfAt(kfSelT)) { held = { c: v, at: performance.now() }; return false; }
+  held = null; S[KFS[kfSelT]] = v; return true; }
+{ const el = $('gradpick'); let down = false;
+  const take = e => { const g = gradNow(); if (!g) return; const b = el.getBoundingClientRect(), c = rgb2hsv(cgsUI.gradientAt(g, (e.clientX - b.left) / b.width));
+    S.fam = { ...c }; S.next = { ...c }; syncColor(); colorToKey(c); remember(); };
+  el.addEventListener('pointerdown', e => { down = true; el.setPointerCapture(e.pointerId); take(e); });
+  el.addEventListener('pointermove', e => { if (down) take(e); });
+  el.addEventListener('pointerup', e => { if (!down) return; down = false; take(e); commit(); });
+  el.addEventListener('pointercancel', () => { down = false; }); }
+// the rows: icon, then the line of keys. kfRows draws the keys again; kfButton only says where the radius is and which are lit
+const KFI = { g: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><circle cx="8.500" cy="9" r="5" fill="none"/><circle cx="16.500" cy="8" r="3" fill="currentColor"/><circle cx="15" cy="17" r="4" fill="none"/></svg>',
+  w: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17.500a9 9 0 0 1 18 0"/><path d="M3 17.500a4.500 4.500 0 0 1 9 0a4.500 4.500 0 0 1 9 0"/></svg>',
+  c: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l7.600 5.500-2.900 9h-9.400l-2.900-9z" fill="currentColor" fill-opacity=".35"/></svg>' };
+const KFN = { g: "the regions' gradient", w: "the web's color", c: "the center polygon's color" };
+let kfBody = null, kfSelT = 'g', kfDrag = null, kfLast = null;
+const kfLeft = r => (r - RMIN) / (RMAX() - RMIN) * 100 + '%';
+function kfRows() { if (!kfBody) return; kfSw.set('adv', S.adv);
+  for (const row of kfBody.querySelectorAll('.ob-kfrow')) { const t = row.dataset.t;
+    row.querySelector('.ob-kftrack').innerHTML = '<i></i>' + S.kf[t].filter(f => f.r >= RMIN && f.r <= RMAX()).map(f => { const st = t === 'g' ? kfStops(f.v) : null;
+      const bg = t === 'g' ? `linear-gradient(135deg,${st[2]},${st[14]})` : f.v ? css({ ...f.v, a: 1 }) : `rgb(${DEF[t]})`;
+      return `<b data-r="${f.r}" style="left:${kfLeft(f.r)};background:${bg}"></b>`; }).join(''); }
+  kfButton(); }
+function kfButton() { if (!kfBody) return; if (S.adv && S.kf.g.length && !rec) trayShow();
+  for (const row of kfBody.querySelectorAll('.ob-kfrow')) { const t = row.dataset.t, f = kfAt(t), ic = row.querySelector('.ob-kficon');
+    row.querySelector('.ob-kftrack i').style.left = kfLeft(Math.max(RMIN, Math.min(RMAX(), S.r)));
+    ic.classList.toggle('on', !!f); ic.classList.toggle('has', S.kf[t].length > 0); ic.dataset.tip = S.kf[t].length ? 'Remove all the keys of ' + KFN[t] : KFN[t][0].toUpperCase() + KFN[t].slice(1) + ': double click on its line to put a key there'; ic.setAttribute('aria-label', ic.dataset.tip);
+    for (const m of row.querySelectorAll('b')) m.classList.toggle('on', !!f && Math.abs(+m.dataset.r - f.r) < KFTOL); } }
+const kfSw = cgsUI.switches({ el: '#kfsw', onToggle: (k, on) => { S.adv = on; kfApply(); kfRows(); trayShow(); commit(); }, items: [
+  { key: 'adv', name: "Advanced: color keys along the radius for the regions' gradient, the web and the center polygon (off: just start and stop)",
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18"/><path d="M8 8.500l3.500 3.500-3.500 3.500-3.500-3.500z" fill="currentColor"/><path d="M16.500 9l3 3-3 3-3-3z"/></svg>',
+    options: body => { kfBody = body; body.classList.add('ob-kf');
+      body.innerHTML = KT.map(t => `<div class="ob-kfrow" data-t="${t}"><button type="button" class="ob-kficon"><span class="ob-ico">${KFI[t]}</span><span class="ob-trash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 12.500h9l1-12.500M10 10.500v6M14 10.500v6"/></svg></span></button><div class="ob-kftrack"><i></i></div></div>`).join('');
+      // (user 2026-12-23: "double clicking on a point on key timeline puts key there with selected color or palette as
+      // appropriate. double clicking on a key deletes it. hover over icon on left brings trashcan icon, erases all on that
+      // row"; before, the icon added or removed a key at the radius, and a double click on it emptied the row.)
+      // a row's icon: under the pointer it is a trashcan, and a press removes all of that row's keys, the other rows untouched
+      body.addEventListener('click', e => { const ic = e.target.closest('.ob-kficon'); if (!ic || rec) return; const t = ic.parentElement.dataset.t; kfSelT = t; ic.blur();
+        if (!S.kf[t].length) return; S.kf[t] = []; if (t === 'g') KFG = null; kfRows(); commit(); });
+      // a double click on a key removes it; on the line elsewhere, puts a key there (and the radius), holding the gradient
+      // now picked (its row) or the current color (the web's row, the center's)
+      body.addEventListener('dblclick', e => { if (rec) return; const tr = e.target.closest('.ob-kftrack'); if (!tr) return; e.preventDefault(); const t = tr.parentElement.dataset.t, b = e.target.closest('b'); kfSelT = t;
+        if (b) return;                                  // (a key: its double click is caught at the press, below)
+        const bx = tr.getBoundingClientRect(), lo = RMIN, hi = RMAX(); let r = lo + (e.clientX - bx.left) / bx.width * (hi - lo);
+        for (const st of stops) if (Math.abs(st.r - r) < 6 * (hi - lo) / bx.width) r = st.r;
+        r = Math.max(lo, Math.min(hi, r)); if (S.kf[t].some(g => Math.abs(g.r - r) < 2 * KFTOL)) return;
+        const v = t === 'g' ? (KFG ? KFG.stops.slice() : S.agn) : { h: S.next.h, s: S.next.s, v: S.next.v, a: 1 };
+        S.kf[t].push({ r, v }); S.kf[t].sort((a, b) => a.r - b.r); stopPlay(); moveRadius(r); kfApply(); rIn.value = S.r; readout(); kfRows(); commit(); });
+      // A key's mark: a press goes to it (it is then the one selected); dragged, it moves along the radius, snapping to stops
+      // as the slider does; Delete (or Backspace) removes the selected one (user 2026-12-23: "make keys draggable; delete key
+      // removes selected key"). While it is dragged only its own mark is moved; its line is drawn again when it is let go.
+      body.addEventListener('pointerdown', e => { const b = e.target.closest('.ob-kftrack b'); if (!b || rec) return; const t = b.closest('.ob-kfrow').dataset.t, f = S.kf[t].find(f => Math.abs(f.r - +b.dataset.r) < 1e-9); if (!f) return;
+        e.preventDefault(); stopPlay(); kfSelT = t;
+        // a second press on the same key within 0.4 s: the double click that removes it (the browser's own dblclick does not
+        // come, the key's mark being drawn again between the two presses)
+        if (kfLast && kfLast.t === t && Math.abs(kfLast.r - f.r) < 1e-9 && performance.now() - kfLast.at < 400) { kfLast = null;
+          S.kf[t].splice(S.kf[t].indexOf(f), 1); if (!S.kf.g.length) KFG = null; kfApply(); kfRows(); commit(); return; }
+        kfLast = { t, r: f.r, at: performance.now() };
+        b.setPointerCapture(e.pointerId); kfDrag = { f, b, t, x: e.clientX, moved: false };
+        moveRadius(f.r); kfApply();                    // (kfApply: also when the radius was on it already)
+        { const hc = t !== 'g' && heldColor(); if (hc) { f.v = { ...hc }; S[KFS[t]] = { ...hc }; b.style.background = css(hc); held.at = performance.now(); } }   // a held color goes into the key pressed
+        rIn.value = S.r; readout(); });
+      body.addEventListener('pointermove', e => { const d = kfDrag; if (!d) return; if (!d.moved && Math.abs(e.clientX - d.x) < 3) return; d.moved = true;
+        const bx = d.b.parentElement.getBoundingClientRect(), lo = RMIN, hi = RMAX(); let r = lo + (e.clientX - bx.left) / bx.width * (hi - lo);
+        for (const st of stops) if (Math.abs(st.r - r) < 6 * (hi - lo) / bx.width) r = st.r;
+        r = Math.max(lo, Math.min(hi, r)); if (S.kf[d.t].some(g => g !== d.f && Math.abs(g.r - r) < 2 * KFTOL)) return;   // not onto another key of its line
+        d.f.r = r; S.kf[d.t].sort((a, b) => a.r - b.r); d.b.dataset.r = r; d.b.style.left = kfLeft(r);
+        moveRadius(r); kfApply(); rIn.value = S.r; readout(); });
+      const drop = () => { if (!kfDrag) return; kfDrag = null; kfRows(); commit(); };
+      body.addEventListener('pointerup', drop); body.addEventListener('pointercancel', drop); } }] });
+addEventListener('keydown', e => { if (e.key !== 'Delete' && e.key !== 'Backspace') return; const tg = e.target;
+  if (rec || (tg !== document.body && tg !== rIn && !(tg instanceof HTMLButtonElement)) || tg.isContentEditable) return;
+  const t = kfAt(kfSelT) ? kfSelT : KT.find(t => kfAt(t)); if (!t) return; e.preventDefault(); const f = kfAt(t); S.kf[t].splice(S.kf[t].indexOf(f), 1); if (!S.kf.g.length) KFG = null; kfRows(); commit(); });
 function moveRadius(r1) {
   const r0 = S.r; if (r1 === r0) return;
   if (S.regions.length) { const n = Math.min(300, Math.ceil(Math.abs(r1 - r0) / .01)), steps = (rec && rec.hi ? HIRES : depth()) + 1;
@@ -464,21 +1106,23 @@ function moveRadius(r1) {
     let T0 = OB.table(S.k, r0);
     for (let j = 1; j <= n && S.regions.length; j++) { const T = OB.table(S.k, r0 + (r1 - r0) * j / n);
       S.regions = S.regions.filter(g => { const p = OB.carry(T0, T, g, steps, minW, fine); if (p) g.pt = p; return !!p; }); T0 = T; } }
-  S.r = r1; dirty = true;
+  S.r = r1; dirty = true; if (kfAny()) { kfApply(); if (!rec && S.kf.g.length) trayShow(); }
 }
 
 // ---- sliders (no text on the panel: the values are in the hover tips). Radius: stops where the interior angle is π/n or the k-gon tiles k.q.k.q; animation pauses at each ----
 let stops = [], sliding = false;
-const snapR = (r, px) => { let b = r, d = 6 / px; for (const s of stops) if (Math.abs(s.r - r) < d) { d = Math.abs(s.r - r); b = s.r; } return b; };   // the nearest stop within 6 px
+const snapR = (r, px) => { let b = r, d = 6 / px; for (const s of stops.concat(S.adv ? KT.flatMap(t => S.kf[t]) : [])) if (Math.abs(s.r - r) < d) { d = Math.abs(s.r - r); b = s.r; } return b; };   // the nearest stop within 6 px
 const rIn = $('radius'), ticks = $('ticks');
 function syncControls() {
   stops = stopsFor(S.k);
   ticks.innerHTML = stops.map(s => `<i style="left:${(s.r - RMIN) / (RMAX() - RMIN) * 100}%"></i>`).join('');
+  kfRows();
   rIn.max = RMAX(); rIn.value = S.r; placeKeys();
   speed.set(Math.log(S.speed / SPMIN) / Math.log(SPMAX / SPMIN));
   readout();
 }
 function readout() {
+  kfButton();
   const at = stops.find(s => Math.abs(s.r - S.r) < 1e-6), x = Math.PI / angleOf(S.k, S.r);
   rIn.dataset.tip = 'Radius ' + S.r.toFixed(3) + ', interior angle π/' + (at && at.n ? at.n : x.toFixed(2)) +
     (at && at.q ? `, tiles ${S.k}.${at.q === Infinity ? '∞' : at.q}.${S.k}.${at.q === Infinity ? '∞' : at.q}` : '');
@@ -526,7 +1170,9 @@ function step(t) {
     if (r1 >= keyHi()) { r1 = keyHi(); pdir = -1; end = true; } if (r1 <= keyLo()) { r1 = keyLo(); pdir = 1; end = true; }
     moveRadius(r1); rIn.value = r1; readout(); if (end) { stopPlay(); revTip(); }
   }
-  if (!rec) draw(); fadeTitle(); requestAnimationFrame(step);
+  // how long a frame of the animation takes to draw on this computer, watched while it plays (for the video's time estimate)
+  if (!rec) { const t0 = performance.now(), was = playing; draw(); if (was && gl) { gl.finish(); const d = performance.now() - t0; animMs = animMs ? animMs + .1 * (d - animMs) : d; } }
+  fadeTitle(); requestAnimationFrame(step);
 }
 // the title fades out while playing if any of it lies over the disk (as drawn, zoomed or not)
 const titleEl = document.querySelector('.cgs-apptitle h1');
@@ -541,8 +1187,12 @@ requestAnimationFrame(t => { last = t; step(t); });
 // ---- the view: a click turns a region (and all its images) on or off; press and hold opens its color;
 //      a drag moves the starting point (the Manipulate's Locator) ----
 let press = null, optDown = false, shiftDown = false;
-addEventListener('keydown', e => { if (e.key === 'Alt') optDown = true; shiftDown = e.shiftKey; });
-addEventListener('keyup', e => { if (e.key === 'Alt') optDown = false; shiftDown = e.shiftKey; });
+// Option shows the mouse's orbit whenever the mouse is over the disk, whatever else is going on (user 2026-12-23): the keys
+// are heard in the capture phase (a focused control can't swallow them), and every move of the mouse over the view says
+// again whether Option and Shift are down (so it holds when the key went down while another window or a control had the keys)
+addEventListener('keydown', e => { if (e.key === 'Alt') optDown = true; shiftDown = e.shiftKey; }, true);
+addEventListener('keyup', e => { if (e.key === 'Alt') optDown = false; shiftDown = e.shiftKey; }, true);
+for (const t of ['pointermove', 'pointerdown', 'pointerenter']) cv.addEventListener(t, e => { if (e.pointerType === 'mouse') { optDown = e.altKey; shiftDown = e.shiftKey; } });
 addEventListener('blur', () => { optDown = shiftDown = false; });
 // the orbit shows only while the mouse is over the disk (on a touch screen, while a finger is down on it)
 let showOrbit = false;
@@ -552,6 +1202,17 @@ const kleinAt = e => { const p = diskAt(e); if (Math.hypot(...p) >= 1 || !G) ret
 // the orbit's point: where the mouse is (or a finger drags), when that is in the disk and off the table
 // the table (center polygon): a click colors it in the selected color or, colored, puts it back to green; press and hold for its color
 const tableAt = e => { const p = diskAt(e); if (!G || Math.hypot(...p) >= 1) return false; return inside(S.model === 'klein' ? p : poinc2klein(p)); };
+// on an edge of the web: within 4 px of a wall of the region under the pointer, that region and the one across the wall
+// both at least 30 px wide (among small regions a click is for a region, as it would be hard to hit one otherwise)
+const EDGE = 4, EDGEMIN = 30;
+function edgeAt(e) { const k = kleinAt(e); if (!k) return false; const b = cv.getBoundingClientRect(), X = e.clientX - b.left, Y = e.clientY - b.top, d = cellDepth() + 1;
+  const kl = (x, y) => { const p = toDisk(x, y); if (Math.hypot(...p) >= .999) return null; const q = S.model === 'klein' ? p : poinc2klein(p); return inside(q) ? null : q; };
+  const wide = c => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const v of c) { const [x, y] = toScr(disp(v)); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return Math.max(x1 - x0, y1 - y0) >= EDGEMIN; };
+  const h = OB.cell(G, k, d); if (!h.length || !OB.inCell(h, k) || !wide(h)) return false;
+  for (let i = 0; i < 8; i++) { const cx = Math.cos(i * Math.PI / 4), sy = Math.sin(i * Math.PI / 4), q = kl(X + EDGE * cx, Y + EDGE * sy);
+    if (!q || OB.inCell(h, q)) continue; const q2 = kl(X + 2.5 * EDGE * cx, Y + 2.5 * EDGE * sy); if (!q2) continue;
+    const h2 = OB.cell(G, q2, d); if (h2.length && OB.inCell(h2, q2) && wide(h2)) return true; }
+  return false; }
 const place = e => { const p = diskAt(e); if (G && Math.hypot(...p) < .9999 && kleinAt(e)) { S.pt = p; } };   // not stored
 const regionAt = k => S.regions.find(g => cellsOf(g).some(c => OB.inCell(c, k)));   // a colored region
 function addRegion(k) { const g = { pt: k, c: { ...S.next }, f: 1 }; S.regions.push(g); rollNext(); return g; }
@@ -564,7 +1225,12 @@ cv.addEventListener('pointermove', e => { showOrbit = (e.pointerType !== 'mouse'
   if (!press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) { press.moved = true; stage.classList.add('cgs-dragging'); }
   if (press.moved) place(e); });
 cv.addEventListener('pointerup', e => { if (!press) return; const moved = press.moved; press = null; stage.classList.remove('cgs-dragging');
-  if (!moved && tableAt(e)) { if (S.tc) S.tc = null; else { S.tc = { ...S.next }; rollNext(); } commit(); return; }
+  // a click on the table puts the current color on it, every time (user 2026-12-23; it used to take a color off again)
+  if (!moved && tableAt(e)) { S.tc = { ...S.next }; rollNext(); commit(); return; }
+  // a click off the disk puts the current color on the background; one on an edge of the web, on the web (user 2026-12-23:
+  // "make dark background (also changeable by click); make edge color changeable via clickable (not near small regions)")
+  if (!moved && Math.hypot(...diskAt(e)) >= 1) { S.bg = { ...S.next }; rollNext(); commit(); return; }
+  if (!moved && edgeAt(e)) { S.ec = { ...S.next }; rollNext(); commit(); return; }
   if (!moved) { const k = kleinAt(e); if (!k) return; const g = regionAt(k); if (g) S.regions.splice(S.regions.indexOf(g), 1); else addRegion(k);
     const h = OB.cell(G, k, cellDepth() + 1); hoverHold = h.length && OB.inCell(h, k) ? h : null; }
   commit(); });
@@ -604,35 +1270,71 @@ const models = cgsUI.choices({ el: '#models', value: S.model, cols: 4, onPick: m
   { key: 'poincare', name: 'Poincaré disk', icon: PDISK },
   { key: 'klein', name: 'Klein disk', icon: P + '<circle cx="20" cy="20" r="14"/><path d="M6.7 15.6L22.8 33.7"/></svg>' } ] });
 
-// ---- web lines panel: deeper (further back) lines lighter, by hue, thinner; each switch on or off by itself (user 2026-12-22) ----
+// ---- web lines panel: switches, each on or off by itself (user 2026-12-22): the web by depth (deeper, further back, lines lighter
+// and thinner, the top darker; hue by depth was tried and dropped), regions textured, autocolor ----
 const WEBG = (a, b, c) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17.5a9 9 0 0 1 18 0"${a}/><path d="M3 17.5a4.5 4.5 0 0 1 9 0a4.5 4.5 0 0 1 9 0"${b}/><path d="M3 17.5a2.25 2.25 0 0 1 4.5 0a2.25 2.25 0 0 1 4.5 0a2.25 2.25 0 0 1 4.5 0a2.25 2.25 0 0 1 4.5 0"${c}/></svg>`;
-const webBtns = [['wf', 'Deeper lines lighter', WEBG('', ' opacity=".5"', ' opacity=".22"')],
-  ['wh', 'Deeper lines by hue', WEBG(' style="stroke:#c43c2e"', ' style="stroke:#2f9a4c"', ' style="stroke:#3d5fd6"')],
-  ['wt', 'Deeper lines thinner', WEBG(' style="stroke-width:2.6"', ' style="stroke-width:1.4"', ' style="stroke-width:.7"')]].map(([k, name, icon]) => {
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'cgs-ib cgs-line'; b.innerHTML = icon; b.dataset.tip = name; b.setAttribute('aria-label', name);
-  b.onclick = () => { b.blur(); S[k] = !S[k]; syncWeb(); commit(); }; $('webopts').appendChild(b); return [k, b]; });
-// autocolor: a fourth switch; resting on it or holding it pops up a little slider for the smallest region colored
-webBtns.push((() => { const b = document.createElement('button'); b.type = 'button'; b.className = 'cgs-ib cgs-line'; b.dataset.tip = 'Autocolor: every region by its orbit (hold for the smallest size)'; b.setAttribute('aria-label', 'Autocolor');
-  b.innerHTML = '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="9" r="5.5" fill="#f0b65a"/><circle cx="17.5" cy="7.5" r="3.2" fill="#7fb0ee"/><circle cx="16" cy="16.5" r="4.2" fill="#e58aa0"/><circle cx="7" cy="18.5" r="2.3" fill="#8fd39a"/></svg>';
-  b.onclick = () => { b.blur(); S.auto = !S.auto; syncWeb(); commit(); }; $('webopts').appendChild(b);
-  cgsUI.popOn(b, () => [{ label: 'Size' }], { at: 'anchor', onOpen() { const m = [...document.querySelectorAll('.cgs-pop')].pop(); if (!m) return;
-    m.textContent = ''; const el = document.createElement('div'); el.className = 'ob-autopop'; m.appendChild(el);
-    const lo = Math.log(AMIN), hi = Math.log(AMAX);
-    cgsUI.islider({ el, name: 'Smallest region colored', min: 0, max: 1, value: (Math.log(S.autoMin) - lo) / (hi - lo), fmt: () => Math.round(S.autoMin) + ' px wide',
-      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="14" r="2.5"/><circle cx="16" cy="12" r="5.5"/></svg>',
-      onInput: t => { S.autoMin = Math.exp(lo + t * (hi - lo)); remember(); }, onChange: () => commit() });
-    const r = m.getBoundingClientRect(); m.style.left = Math.max(6, Math.min(r.left, innerWidth - r.width - 6)) + 'px'; },
-    onClose() { commit(); } });
-  return ['auto', b]; })());
-function syncWeb() { for (const [k, b] of webBtns) { b.classList.toggle('on', !!S[k]); b.setAttribute('aria-pressed', !!S[k]); } }
+// The switches are the kit's (cgsUI.switches, user 2026-12-23): a lit switch with options shows them in a subpanel under the
+// well. Texture: its scale and its range of hues. Autocolor: the smallest region colored, and staying within a gradient
+// (a switch of its own, whose option is the kit's tray of preloaded gradients).
+const SV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+// A color drop on each color option's subpanel (user 2026-12-23: "put a color drop button on the subpanels for each of the
+// color options; this picks up the current color selection (color for one thing or palette for lots)"): the web takes the
+// current color, the texture and autocolor each the gradient now picked on the color panel (each keeps its own from then on)
+const DROP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.200 4.200 5.500 7.200 5.500 10.300a5.500 5.500 0 0 1-11 0c0-3.100 2.300-6.100 5.500-10.300z"/></svg>';
+const dropBtn = (body, tip, fn) => { const w = document.createElement('div'); w.className = 'cgs-icons'; const b = document.createElement('button'); b.type = 'button'; b.className = 'cgs-ib'; b.innerHTML = DROP; b.dataset.tip = tip; b.setAttribute('aria-label', tip);
+  b.onclick = () => { fn(); commit(); b.blur(); }; w.appendChild(b); body.appendChild(w); };
+const webCtl = {}, logT = (v, lo, hi) => (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)), logV = (t, lo, hi) => Math.exp(Math.log(lo) + t * (Math.log(hi) - Math.log(lo)));
+const webSw = cgsUI.switches({ el: '#webopts', cols: 4, onToggle: (k, on) => { S[k] = on;
+  // texture and autocolor: at most one is on (user 2026-12-23)
+  if (on && (k === 'wn' || k === 'auto')) { const other = k === 'wn' ? 'auto' : 'wn'; if (S[other]) { S[other] = false; webSw.set(other, false); } }
+  commit(); }, items: [
+  { key: 'wf', name: 'Web by depth: deeper lines lighter and thinner, the top darker', icon: WEBG(' style="stroke-width:2.6"', ' style="stroke-width:1.4" opacity=".6"', ' style="stroke-width:.7" opacity=".35"'),
+    // its option (user 2026-12-23: "on the edge depth button, make a pop out subpanel for opacity"): how opaque the web is
+    options: body => { webCtl.wo = cgsUI.islider({ el: body, name: 'Opacity of the web', min: 0, max: 1, value: S.wo, fmt: () => Math.round(S.wo * 100) + '%',
+      icon: SV + '<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6" opacity=".4"/></svg>',
+      onInput: t => { S.wo = t; remember(); }, onChange: () => commit() });
+      // by depth: lighter, thinner, each a switch (user 2026-12-23: "put back depth opacity/line width toggle")
+      webCtl.wd = cgsUI.switches({ el: body.appendChild(document.createElement('div')), onToggle: (k, on) => { S[k] = on; commit(); }, items: [
+        { key: 'wda', name: 'Deeper lines lighter', icon: WEBG('', ' opacity=".55"', ' opacity=".25"') },
+        { key: 'wdw', name: 'Deeper lines thinner', icon: WEBG(' style="stroke-width:2.6"', ' style="stroke-width:1.4"', ' style="stroke-width:.7"') }] });
+      dropBtn(body, 'Put the current color on the web', () => { S.ec = { ...S.next }; rollNext(); }); } },
+  { key: 'wn', name: 'Regions textured with Perlin noise, the same on every copy', icon: SV + '<path d="M3 7.5c3-3.5 5.5 3 9 0s6-3 9 0M3 12.5c3-3.5 5.5 3 9 0s6-3 9 0M3 17.5c3-3.5 5.5 3 9 0s6-3 9 0"/></svg>',
+    options: body => {
+      webCtl.ns = cgsUI.islider({ el: body, name: 'Scale of the texture', min: 0, max: 1, value: logT(S.ns, NSMIN, NSMAX), fmt: () => '×' + (1 / S.ns).toFixed(2),
+        icon: SV + '<path d="M3 17c1.5-4 3-4 4.500 0s3 4 4.500 0"/><path d="M12 17c1-9 3-9 4.500 0s3.500 9 4.500 0" opacity=".55"/></svg>',
+        onInput: t => { S.ns = logV(1 - t, NSMIN, NSMAX); remember(); }, onChange: () => commit() });   // to the right: bigger features
+      webCtl.nh = cgsUI.islider({ el: body, name: 'Range of hues within an orbit', min: 0, max: 1, value: S.nh, fmt: () => Math.round(S.nh * 100) + '%',
+        icon: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><path d="M12 12L4 7a9.400 9.400 0 0 1 16 0z" fill="#f0b65a"/><path d="M12 12L8 5.200a9.400 9.400 0 0 1 8 0z" fill="#e58aa0"/><circle cx="12" cy="12" r="9" fill="none" opacity=".35"/></svg>',
+        onInput: t => { S.nh = t; remember(); }, onChange: () => commit() });
+      webCtl.np = cgsUI.islider({ el: body, name: 'Pace of the moving texture', min: 0, max: 1, value: logT(S.np, NPMIN, NPMAX), fmt: () => '×' + S.np.toFixed(S.np < 1 ? 2 : 1),
+        icon: SV + '<path d="M4 16.500a8 8 0 0 1 16 0"/><path d="M12 16.500l4.500-5.500"/></svg>',
+        onInput: t => { S.np = logV(t, NPMIN, NPMAX); remember(); }, onChange: () => commit() });
+      // the noise moving in time, a switch of its own (user 2026-12-23: "make the time thing an option on the perlin subpanel")
+      webCtl.nt = cgsUI.switches({ el: body.appendChild(document.createElement('div')), onToggle: (k, on) => { S[k] = on; commit(); }, items: [
+        { key: 'nt', name: 'Texture moves in time', icon: SV + '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/></svg>' },
+        { key: 'ng', name: 'Stay within a gradient (the drop gives it the one picked on the color panel)', icon: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><defs><linearGradient id="ob-gr2"><stop offset="0" stop-color="#3b2f8f"/><stop offset=".5" stop-color="#e0623a"/><stop offset="1" stop-color="#f6e27a"/></linearGradient></defs><rect x="3" y="7" width="18" height="10" rx="2" fill="url(#ob-gr2)"/></svg>' }] });
+      dropBtn(body, 'Give the texture the gradient now picked on the color panel', () => { S.ngn = S.agn; S.ng = true; KFG = null; webCtl.nt.set('ng', true); }); } },
+  { key: 'auto', name: 'Autocolor: every region by its orbit', icon: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="9" r="5.5" fill="#f0b65a"/><circle cx="17.5" cy="7.5" r="3.2" fill="#7fb0ee"/><circle cx="16" cy="16.5" r="4.2" fill="#e58aa0"/><circle cx="7" cy="18.5" r="2.3" fill="#8fd39a"/></svg>',
+    options: body => {
+      webCtl.am = cgsUI.islider({ el: body, name: 'Smallest region colored', min: 0, max: 1, value: logT(S.autoMin, AMIN, AMAX), fmt: () => Math.round(S.autoMin) + ' px wide',
+        icon: SV + '<circle cx="6" cy="14" r="2.5"/><circle cx="16" cy="12" r="5.5"/></svg>',
+        onInput: t => { S.autoMin = logV(t, AMIN, AMAX); remember(); }, onChange: () => commit() });
+      const sub = document.createElement('div'); body.appendChild(sub);
+      webCtl.ag = cgsUI.switches({ el: sub, onToggle: (k, on) => { S.ag = on; commit(); }, items: [
+        { key: 'ag', name: 'Stay within a gradient (the drop gives it the one picked on the color panel)', icon: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><defs><linearGradient id="ob-gr"><stop offset="0" stop-color="#3b2f8f"/><stop offset=".5" stop-color="#e0623a"/><stop offset="1" stop-color="#f6e27a"/></linearGradient></defs><rect x="3" y="7" width="18" height="10" rx="2" fill="url(#ob-gr)"/></svg>' }] });
+      dropBtn(body, 'Give autocolor the gradient now picked on the color panel', () => { S.aun = S.agn; S.ag = true; KFG = null; webCtl.ag.set('ag', true); }); } }] });
+// the gradient they stay within is picked on the color panel (one for both)
+const gradTray = cgsUI.gradientTray({ el: '#gradtray', value: S.agn, onPick: name => { S.agn = S.ngn = S.aun = name; KFG = null; commit(); gradStrip(); } });   // a pick changes the texture and autocolor at once, drop pressed or not (user 2026-12-23)
+function syncWeb() { for (const k of ['wf', 'wn', 'auto']) webSw.set(k, !!S[k]);
+  webCtl.wo.set(S.wo); webCtl.wd.set('wda', S.wda); webCtl.wd.set('wdw', S.wdw); webCtl.ns.set(logT(S.ns, NSMIN, NSMAX) * -1 + 1); webCtl.nh.set(S.nh); webCtl.np.set(logT(S.np, NPMIN, NPMAX)); webCtl.nt.set('nt', S.nt); webCtl.nt.set('ng', S.ng); webCtl.am.set(logT(S.autoMin, AMIN, AMAX)); webCtl.ag.set('ag', S.ag); gradTray.ready.then(() => { gradTray.set(S.agn); trayShow(); }); }
 syncWeb();
 
 // ---- color (view panel): the next color (picker; setting it sets the family), and clear all ----
-const cpick = cgsUI.colorPicker({ el: '#cpick', color: S.next, opacity: false, onInput: c => { S.fam = { ...c }; remember(); } });
+const cpick = cgsUI.colorPicker({ el: '#cpick', color: S.next, opacity: false, onInput: c => { S.fam = { ...c }; colorToKey(c); remember(); } });
 $('cpick').addEventListener('pointerdown', () => addEventListener('pointerup', () => commit(), { once: true }));
 $('cpick').dataset.tip = 'The next click\'s color (each click then draws a new one near it)';
 function syncColor() { cpick.set(S.next); }
-$('clearall').onclick = () => { S.regions = []; S.tc = null; commit(); $('clearall').blur(); };
+$('clearall').onclick = () => { S.regions = []; S.tc = null; S.bg = null; S.ec = null; S.kf = { g: [], w: [], c: [] }; KFG = null; syncControls(); commit(); $('clearall').blur(); };
 
 // ---- animate ----
 const gos = [...document.querySelectorAll('.ob-go')];
@@ -650,9 +1352,27 @@ addEventListener('keydown', e => { if (e.code === 'Space' && (e.target === docum
 
 // ---- recording: the animation from the start key to the stop key, once, at the set speed and holding 0.9 s at each stop
 //      as the animation does; drawn off screen frame by frame (no need to watch, works in a background tab), encoded
-//      with WebCodecs as H.264 in an MP4. The name is asked first; pressing record again ends it early and saves what is done ----
+//      with WebCodecs as H.264 in an MP4. The name is asked first; pressing record again cancels it, nothing saved (user 2026-12-23; before, it saved what was done) ----
+// How long a video will take to make (user 2026-12-23: "in the save vid also give a time estimate based on watching the app
+// animate on the users computer"): from the last video made this visit, if any (ms a picture, measured); else from the
+// animation watched (animMs, a frame drawn while it plays: the web then is 150 deep and a video's 400, the work in step);
+// else from one picture drawn now. A high res video's web is HIRES deep: far longer, and a rougher guess.
+let animMs = 0, filmMs = 0;
+function recEstimate() { const rs = recRadii(); let pics = 0; rs.forEach((r, i) => { pics += i && r !== rs[i - 1] ? BLUR : 1; });
+  let ms = filmMs || animMs * 400 / 150;
+  if (!ms) { const t0 = performance.now(); glKey = ''; draw(true); if (gl) gl.finish(); ms = performance.now() - t0; }
+  const s = pics * (ms + 4) * (S.hi && gl ? HIRES / 400 : 1) / 1000;
+  return s < 90 ? Math.max(1, Math.round(s)) + ' s' : s < 5400 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1) + ' h'; }
+// A saved picture or video frame: the whole disk, mid-frame, with a margin of .03 of its diameter all round, whatever the
+// window's shape, the zoom or where the view was moved to (user 2026-12-23: "make sure that the entire disk is centered and
+// visible, with a .03 diameter margin, in the saved images and video, regardless of the window"). The square is cut from the
+// view's canvas about the disk; where it reaches past the canvas there is only background, which is filled first.
+const FRAME = 1.06;
+function frameTo(x, side, dpr) { const R = FRAME * D0 * dpr, X = mx0 * dpr - R, Y = my0 * dpr - R, k = side / (2 * R);
+  const sx = Math.max(0, X), sy = Math.max(0, Y), ex = Math.min(cv.width, X + 2 * R), ey = Math.min(cv.height, Y + 2 * R);
+  x.drawImage(cv, sx, sy, ex - sx, ey - sy, (sx - X) * k, (sy - Y) * k, (ex - sx) * k, (ey - sy) * k); }
 let rec = null;                                       // { stop, i, n } while recording
-const FPS = 30, recIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor"/><circle cx="12" cy="12" r="4.5" fill="currentColor"/></svg>';
+const FPS = 30, BLUR = 3, recIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor"/><circle cx="12" cy="12" r="4.5" fill="currentColor"/></svg>';
 const tick = () => new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = () => res(); ch.port2.postMessage(0); });   // not throttled in a hidden tab
 function recRadii() {
   const lo = keyLo(), hi = keyHi(), dr = S.speed / FPS, hold = Math.round(.9 * FPS), out = [];
@@ -660,52 +1380,89 @@ function recRadii() {
   for (let r = lo, j = 0; r < hi; r += dr) {
     while (j < inner.length && inner[j] <= r) { for (let h = 0; h < hold; h++) out.push(inner[j]); j++; }
     out.push(r); }
-  out.push(hi); return out;
+  out.push(hi);
+  // the title's second at each end (see titleTo): the first and the last picture held
+  return Array(TITLE_HOLD).fill(out[0]).concat(out, Array(TITLE_HOLD).fill(hi));
 }
-async function renderVideo() {
+// A video begins and ends with the title (user 2026-12-23: "on the animation, begin and end with the title, fading in or
+// out"): shown for a second over the first picture, held, then fading out over the next second as the radius sets off; at
+// the end fading in over the last second of movement and held a second. Drawn as the app's own title is: top left, white,
+// the kit's font and weight, sized to the frame as the title is to a window.
+const TITLE_HOLD = 30, TITLE_FADE = 30;
+function titleTo(x, side, i, n) { const up = v => Math.max(0, Math.min(1, v));
+  const a = Math.max(1 - up((i - TITLE_HOLD) / TITLE_FADE), up((i - (n - 1 - TITLE_HOLD - TITLE_FADE)) / TITLE_FADE)); if (a <= 0) return;
+  const px = Math.max(18, side * .044), m = side * .026; x.save(); x.globalAlpha = .92 * a; x.fillStyle = '#fff'; x.textBaseline = 'top';
+  x.font = `600 ${px}px "Plus Jakarta Sans", system-ui, sans-serif`; x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = px * .3; x.shadowOffsetY = px * .04;
+  x.fillText(titleEl.textContent, m, m); x.restore(); }
+async function renderVideo(bitrate = 8e6) {
+  const v0 = { ...view }; view.x = 0; view.y = 0; view.z = 1;   // the whole disk, mid-frame, however the view is zoomed or moved (user 2026-12-23: "in video save, be sure to center the disk")
   const rs = recRadii(), r0 = S.r, dpr = devicePixelRatio || 1, regs0 = S.regions.map(g => ({ ...g }));   // the film moves the points and drops regions; put back after
-  rec = { stop: false, i: 0, n: rs.length, hi: S.hi && !!gl }; recButton();
+  rec = { stop: false, i: 0, n: rs.length, hi: S.hi && !!gl, clock: 0 }; recButton();
   try {
     draw(true);                                       // sets the disk's place on screen
-    const side = Math.min(1080, 2 * Math.floor(D0 * dpr)), rc = document.createElement('canvas'); rc.width = rc.height = side;
-    const rx = rc.getContext('2d'), sx = (mx0 - D0) * dpr, sy = (my0 - D0) * dpr, sw = 2 * D0 * dpr;   // what the view shows, zoomed or not
+    const side = Math.min(1080, 2 * Math.floor(FRAME * D0 * dpr)), rc = document.createElement('canvas'); rc.width = rc.height = side;
+    const rx = rc.getContext('2d');
     const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: side, height: side, frameRate: FPS }, fastStart: 'in-memory' });
     let err = null; const enc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: e => { err = e; } });
-    const cfg = { codec: 'avc1.640034', width: side, height: side, bitrate: 8e6, framerate: FPS };
+    const cfg = { codec: 'avc1.640034', width: side, height: side, bitrate, framerate: FPS };
     if (!(await VideoEncoder.isConfigSupported(cfg)).supported) cfg.codec = 'avc1.4d0034';
     enc.configure(cfg);
     for (let i = 0; i < rs.length && !rec.stop && !err; i++) {
-      moveRadius(rs[i]); if (rec.hi) await hiresWeb(); draw(true);
-      rx.fillStyle = '#8a8d94'; rx.fillRect(0, 0, side, side); rx.drawImage(cv, sx, sy, sw, sw, 0, 0, side, side);
+      // Each frame is the mean of BLUR pictures, at radii spread over the step from the last frame to this one (user
+      // 2026-12-23, of colors flashing in a saved video: "see about getting things to be smoother"). Near the rim the web's
+      // fine structure changes abruptly with the radius, whole bands there one frame and gone the next: averaged, they fade.
+      const rp = i ? rs[i - 1] : rs[0], nb = rs[i] === rp ? 1 : BLUR;
+      rx.fillStyle = BG(); rx.fillRect(0, 0, side, side);
+      for (let j = 1; j <= nb && !rec.stop; j++) { const tj = performance.now(); rec.clock = (i - 1 + j / nb) / FPS; moveRadius(rp + (rs[i] - rp) * j / nb); if (rec.hi) await hiresWeb(); draw(true);
+        rx.globalAlpha = 1 / j; frameTo(rx, side, dpr);
+        if (nb > 1 && !rec.hi) { const d = performance.now() - tj; filmMs = filmMs ? filmMs + .1 * (d - filmMs) : d; } }
+      rx.globalAlpha = 1; titleTo(rx, side, i, rs.length);   // the disk's own square, found again each frame (the window may be resized meanwhile)
       const fr = new VideoFrame(rc, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
       enc.encode(fr, { keyFrame: i % (FPS * 5) === 0 }); fr.close();
-      rec.i = i + 1; if (rec.hi || i % 15 === 0) recButton();
+      rIn.value = S.r;                                  // the slider shows where the video has got to (user 2026-12-23: "while saving show animate slider moving")
+      rec.i = i + 1; if (rec.hi || i % 5 === 0) recButton();
       while (enc.encodeQueueSize > 6) await tick();
       await tick();
     }
+    if (rec.stop) { try { enc.close(); } catch {} throw new Error('recording cancelled'); }   // a press on the button cancels: nothing is saved (user 2026-12-23; it used to save what was done)
     await enc.flush(); if (err) throw err; muxer.finalize();
     return new Blob([muxer.target.buffer], { type: 'video/mp4' });
-  } finally { rec = null; S.regions = regs0; S.r = r0; rIn.value = r0; dirty = true; readout(); recButton(); }
+  } finally { if (S.nt) noiseT += rec.clock * NOISE_RATE * S.np; noiseAt = performance.now(); rec = null; Object.assign(view, v0); S.regions = regs0; S.r = r0; rIn.value = r0; dirty = true; if (kfAny()) { kfApply(); syncColor(); } readout(); recButton(); }
 }
 function recButton() { const b = $('rec'), hb = $('hires');
   hb.hidden = !gl; hb.disabled = !!rec; hb.classList.toggle('on', S.hi); hb.setAttribute('aria-pressed', S.hi);
   hb.dataset.tip = `High res video: ${S.hi ? 'on' : 'off'} (a web of depth ${HIRES} instead of 400, slower to make)`;
-  b.innerHTML = rec ? cgsUI.icons.stop : recIcon; b.classList.toggle('on', !!rec);
-  b.dataset.tip = rec ? `Recording, ${Math.floor(100 * rec.i / rec.n)}% (press to end here and save)` : `Record the animation as a video from the start key to the stop key, made off screen (about ${Math.ceil(recRadii().length / FPS)} s of video)`; }
+  // built once when a recording begins, then only the bar's width changes: a press whose button is redrawn under it is lost
+  const bar = b.querySelector('.ob-prog i');
+  if (rec && bar) bar.style.width = (100 * rec.i / rec.n).toFixed(1) + '%';
+  else b.innerHTML = rec ? `<span class="ob-ico">${recIcon}</span><span class="ob-stop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.500" y="6.500" width="11" height="11" rx="1.500" fill="currentColor" stroke="none"/></svg></span><span class="ob-prog"><i style="width:0%"></i></span>` : recIcon;
+  b.classList.toggle('on', !!rec); b.classList.toggle('ob-rec', !!rec);
+  b.dataset.tip = rec ? `Recording, ${Math.floor(100 * rec.i / rec.n)}% (press to cancel)` : `Record the animation as a video from the start key to the stop key, made off screen (about ${Math.ceil(recRadii().length / FPS)} s of video)`; }
 $('hires').onclick = () => { S.hi = !S.hi; recButton(); commit(); $('hires').blur(); };
 $('rec').onclick = async () => { $('rec').blur();
   if (rec) { rec.stop = true; return; }
   if (!window.VideoEncoder) return cgsUI.toast('This browser cannot record video');
   stopPlay();
-  if (await cgsUI.saveFile({ slug: SLUG + '-video', name: 'outer-billiards.mp4', types: [{ description: 'MP4 video', accept: { 'video/mp4': ['.mp4'] } }], blob: renderVideo })) cgsUI.toast('Video saved');
+  // how much to compress, asked first (user 2026-12-23: "on save pic or vid add pop up option for compression level"). H.264
+  // always loses something; it was 8 Mbit/s, which smears fine webs and noise
+  const go = bitrate => async () => { if (await cgsUI.saveFile({ slug: SLUG + '-video', name: 'outer-billiards.mp4', types: [{ description: 'MP4 video', accept: { 'video/mp4': ['.mp4'] } }], blob: () => renderVideo(bitrate) })) cgsUI.toast('Video saved'); };
+  // each with the size of file it makes at most (user 2026-12-23: "on vid show size for each option"): bit rate x length
+  const secs = recRadii().length / FPS, size = b => { const mb = b * secs / 8e6; return mb >= 1000 ? (mb / 1000).toFixed(1) + ' GB' : mb >= 10 ? Math.round(mb) + ' MB' : mb.toFixed(1) + ' MB'; };
+  cgsUI.popMenu($('rec'), [{ label: `About ${recEstimate()} to make`, disabled: true }, '-'].concat([['Best', 60e6], ['High', 25e6], ['Medium', 8e6], ['Small', 3e6]].map(([n, b]) => ({ label: `${n}: up to ${size(b)}`, tip: b / 1e6 + ' Mbit/s', action: go(b) }))));
 };
 $('rec').addEventListener('pointerenter', () => recButton());
 
 // ---- save / load (state rides in the PNG) + saved tray ----
 const thumb = () => { const t = document.createElement('canvas'); t.width = t.height = 96; const s = Math.min(cv.width, cv.height);
   t.getContext('2d').drawImage(cv, (cv.width - s) / 2, (cv.height - s) / 2, s, s, 0, 0, 96, 96); return t.toDataURL('image/jpeg', .8); };
-const pngBlob = () => new Promise(res => cv.toBlob(async b => res(new Blob([cgsUI.pngWithState(await b.arrayBuffer(), SLUG + '-state', JSON.stringify(snap()))], { type: 'image/png' })), 'image/png'));
+// the picture with its background (the view's canvas is clear around the disk; the background is the page's)
+const flat = () => { const dpr = devicePixelRatio || 1, v0 = { ...view }, moved = view.x !== 0 || view.y !== 0 || view.z !== 1;
+  if (moved) { view.x = 0; view.y = 0; view.z = 1; draw(true); }   // zoomed or moved: drawn again whole (at the web's first depth), then put back
+  const side = 2 * Math.round(FRAME * D0 * dpr), t = document.createElement('canvas'); t.width = t.height = side; const x = t.getContext('2d'); x.fillStyle = BG(); x.fillRect(0, 0, side, side); frameTo(x, side, dpr);
+  if (moved) { Object.assign(view, v0); draw(); } return t; };
+const pngBlob = () => new Promise(res => flat().toBlob(async b => res(new Blob([cgsUI.pngWithState(await b.arrayBuffer(), SLUG + '-state', JSON.stringify(snap()))], { type: 'image/png' })), 'image/png'));
 const tray = cgsUI.savedTray({ el: '#saved', key: SLUG + '-saved', apply: s => { stopPlay(); applyState(s); commit(); }, noun: 'setup' });
+// the picture is always a PNG, which loses nothing and carries the state (user 2026-12-23: "make image always lossless, no option")
 $('save').onclick = async () => { $('save').blur(); tray.add({ ...snap(), saved: new Date().toISOString() }, thumb());
   if (await cgsUI.saveFile({ slug: SLUG, name: 'outer-billiards.png', types: [{ description: 'PNG image', accept: { 'image/png': ['.png'] } }], blob: pngBlob })) cgsUI.toast('Saved'); };
 
