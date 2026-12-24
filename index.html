@@ -17,8 +17,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="https://chaimgoodmanstrauss.com/icons/touch/outer-billiards-180.png?v=4062be70">
 <link rel="icon" sizes="192x192" href="https://chaimgoodmanstrauss.com/icons/touch/outer-billiards-192.png?v=4062be70">
 <!-- og:end -->
-<link rel="stylesheet" href="https://chaimgoodmanstrauss.com/cgs-ui.css?v=2026122301">
-<script src="https://chaimgoodmanstrauss.com/cgs-ui.js?v=2026122301"></script>
+<link rel="stylesheet" href="https://chaimgoodmanstrauss.com/cgs-ui.css?v=2026122302">
+<script src="https://chaimgoodmanstrauss.com/cgs-ui.js?v=2026122302"></script>
 <script src="billiards.js?v=202612222200"></script>
 <script src="lib/mp4-muxer.js?v=5.2.1"></script>
 <style>
@@ -45,8 +45,8 @@
   #radius::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 18px; margin-top: -7px; border: 0; border-radius: 0; background: linear-gradient(var(--cgs-accent) 0 0) center / 6px 100% no-repeat; cursor: ew-resize; }
   #radius::-moz-range-thumb { width: 16px; height: 18px; border: 0; border-radius: 0; background: linear-gradient(var(--cgs-accent) 0 0) center / 6px 100% no-repeat; cursor: ew-resize; }
   .ob-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
-  .ob-radius ~ .ob-row #speed, .cgs-pbody .ob-row #speed { flex: 1 1 140px; min-width: 140px; }   /* with the keyframe button in the row the speed slider goes to a line of its own on a narrow panel */
-  .ob-row .ob-slider, .ob-radius .ob-slider, .ob-row #speed { flex: 1; min-width: 0; margin: 0; }
+  .ob-row .ob-slider, .ob-radius .ob-slider { flex: 1; min-width: 0; margin: 0; }
+  .ob-row #speed { flex: none; }
   .ob-row .cgs-ib { flex: none; }
   /* stops (interior angle π/n, or the polygon tiles k.q.k.q with a q-gon) as ticks under the radius slider; 8px = half the native thumb */
   #ticks { position: relative; height: 12px; margin: 0 8px; }
@@ -59,7 +59,9 @@
   .ob-kficon.on { color: var(--cgs-accent); }
   .ob-kficon span { display: contents; } .ob-kficon .ob-trash { display: none; }
   .ob-kficon.has:hover .ob-trash { display: contents; } .ob-kficon.has:hover .ob-ico { display: none; }   /* under the pointer: the trashcan (a press empties the row) */
-  .ob-kftrack { cursor: copy; }
+  .ob-kftrack { cursor: pointer; }
+  /* over a row's line: the key that a press would put there, faint, following the pointer */
+  .ob-kftrack u { position: absolute; top: 3px; width: 10px; height: 10px; margin-left: -5px; transform: rotate(45deg); border: 1.5px dashed var(--cgs-text); border-radius: 2px; box-sizing: border-box; opacity: .6; pointer-events: none; display: none; }
   .ob-kftrack { position: relative; flex: 1; height: 16px; margin: 0 8px; background: linear-gradient(color-mix(in srgb, var(--cgs-text-muted) 40%, transparent) 0 0) center / 100% 2px no-repeat; }
   .ob-kftrack i { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--cgs-accent); opacity: .55; pointer-events: none; }
   .ob-kftrack b { position: absolute; top: 3px; width: 10px; height: 10px; margin-left: -5px; transform: rotate(45deg); border: 1.5px solid var(--cgs-text); border-radius: 2px; box-sizing: border-box; cursor: ew-resize; touch-action: none; }
@@ -74,9 +76,13 @@
   .cgs-apptitle.ob-faded { opacity: 0; }
   /* the color picker, smaller (user 2026-12-18), with the clear-all button beside it */
   .ob-color { display: flex; align-items: flex-end; gap: 14px; margin-top: 6px; }
-  .ob-color #cpick { width: 180px; flex: none; }
+  .ob-color #colmode { flex: 1; min-width: 0; }
+  #colsolid #cpick { width: 180px; margin-top: 12px; }
   /* the gradient in use, as a strip to take a color from (press, drag along it, or let go on it) */
-  #gradpick { height: 30px; margin-top: 12px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); cursor: crosshair; touch-action: none; }
+  /* the selected gradient, an upright bar; the tray's two columns of gradients to either side of it */
+  #colgrad { position: relative; margin-top: 12px; }
+  #colgrad .cgs-gradtray { column-gap: 44px; }
+  #gradpick { position: absolute; left: 50%; top: 3px; bottom: 3px; width: 30px; margin-left: -15px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); cursor: crosshair; touch-action: none; z-index: 2; }
   .ob-pick { width: 230px; margin: 0; padding: 6px; box-sizing: border-box; }
 </style>
 </head>
@@ -105,8 +111,7 @@
         </div>
         <div class="ob-row">
           <button class="cgs-ib ob-go" data-tip="Animate the radius (Space)" aria-label="Animate the radius"></button>
-          <button class="cgs-ib ob-rev" data-tip="Reverse the animation" aria-label="Reverse the animation"></button>
-          <div id="speed"></div>
+          <div id="speed"></div>   <!-- the speed: the kit's arc key, right of play (user 2026-12-23) -->
         </div>
         <div id="kfsw"></div>
       </div>
@@ -122,11 +127,17 @@
     <section class="cgs-plate cgs-cpanel" data-key="color" data-name="color">
       <button type="button" class="cgs-ptog" data-tip="Color" aria-label="Color"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.400 0 2-1 2-2 0-.800-.500-1.300-.500-2 0-1 .800-1.500 1.800-1.500H17a3.500 3.500 0 0 0 3.500-3.500c0-4.400-3.800-8-8.500-8z"/><circle cx="8" cy="11" r=".9"/><circle cx="11.500" cy="7.500" r=".9"/><circle cx="16" cy="9" r=".9"/></svg></button>
       <div class="cgs-pbody">
-        <div class="ob-color"><div id="cpick"></div>
-          <button class="cgs-ib" id="clearall" data-tip="Clear all colors" aria-label="Clear all colors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 10.5v6M14 10.5v6"/></svg></button>
+        <!-- solid color or gradient (user 2026-12-23: "Make toggle on color palette (might expand) solid color (with subpanel with
+             hsb selector as now), or gradient preloads; for that subpanel, when selection is made, show the preview at top, from
+             which colors can be chosen"): a choice, each with its own part of the panel under it -->
+        <div class="ob-color"><div id="colmode"></div>
+          <button class="cgs-ib" id="clearall" data-tip="Clear all colors (and switch off autocolor and the texture)" aria-label="Clear all colors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 10.5v6M14 10.5v6"/></svg></button>
         </div>
-        <div id="gradpick" data-tip="Take a color from this gradient" aria-label="Take a color from the gradient in use"></div>
-        <div id="gradtray" style="margin-top: 12px"></div>
+        <div id="colsolid"><div id="cpick"></div></div>
+        <div id="colgrad" hidden>
+          <div id="gradpick" data-tip="Take a color from the selected gradient" aria-label="Take a color from the selected gradient"></div>
+          <div id="gradtray"></div>
+        </div>
       </div>
     </section>
 
@@ -140,13 +151,17 @@
       <button type="button" class="cgs-ptog" data-cgs-icon="save" data-tip="File" aria-label="File"></button>
       <div class="cgs-pbody">
         <div class="cgs-icons cgs-big">
-          <button class="cgs-ib" data-cgs-icon="save" id="save" data-tip="Save picture (PNG, lossless)" aria-label="Save picture"></button>
+          <button class="cgs-ib" data-cgs-icon="save" id="save" data-tip="Save picture (PNG, lossless; reopens as this setup)" aria-label="Save picture"></button>
+          <button class="cgs-ib" data-cgs-icon="load" id="load" data-tip="Load a saved picture" aria-label="Load a saved picture"></button>
+          <button class="cgs-ib" data-cgs-icon="undo" id="undo" data-tip="Undo" aria-label="Undo"></button>
+          <button class="cgs-ib" data-cgs-icon="redo" id="redo" data-tip="Redo" aria-label="Redo"></button>
           <button class="cgs-ib" id="rec" data-tip="Record the animation as a video, from the start key to the stop key (made off screen)" aria-label="Record the animation"></button>
           <button class="cgs-ib" id="hires" aria-label="High res video"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7.5 5v14M12 5v14M16.5 5v14M3 9.7h18M3 14.3h18"/></svg></button>
           <button class="cgs-ib cgs-fs" data-cgs-icon="fullscreen" data-tip="Full screen (F)" aria-label="Full screen"></button>
           <button class="cgs-ib cgs-fsx" data-cgs-icon="exitFullscreen" data-tip="Exit full screen" aria-label="Exit full screen"></button>
         </div>
         <div class="cgs-saved" id="saved"></div>
+        <input type="file" id="file" accept="image/png" hidden>
       </div>
     </section>
 
@@ -183,7 +198,7 @@ const RCAP = 1500, RCAP_MOVING = 150;                // images of a region, each
 // and coloured, is this, run on the kept map whenever the time, grain, hues or gradient change, with no orbit followed.
 // (Without float textures to draw into, uDirect, the first step colours as it goes, as before.)
 const SHADE = `
-uniform vec3 uGrad[17]; uniform float uGradOn, uScale, uHueW, uTime;
+uniform vec3 uGrad[17]; uniform float uGradOn, uScale, uHueW, uTime, uFlat;
 uint mixu(uint x) { x *= 2654435761u; x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; x *= 3266489917u; x ^= x >> 16; return x; }
 // Perlin (gradient) noise in 3D, and three octaves of it
 vec3 grad(vec3 p) { p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return -1. + 2. * fract(sin(p) * 43758.5453123); }
@@ -219,6 +234,7 @@ float fbm4(vec4 p) { return perlin4(p) + .5 * perlin4(2. * p + vec4(7., 7., 0., 
 const float CONE_GRAIN = 3.;
 vec3 tint(uint hs, float a1, float a2);   // (below, in TINT: from the two noises to the color)
 vec3 shade(vec2 c, uint hs, float m) {
+  if (uFlat > .5) return tint(hs, 0., 0.);   // solid color by orbit (autocolor): no noise, the orbit's own color alone
   float h0 = float(hs & 65535u) / 65536., h1 = float((hs >> 16) & 255u) / 255., h2 = float((hs >> 24) & 255u) / 255., h3 = float(mixu(hs) & 255u) / 255.;
   c *= 10. * uScale;
   float sz = 3.7 * float(hs & 1023u), a1, a2;
@@ -229,7 +245,7 @@ vec3 shade(vec2 c, uint hs, float m) {
     a1 = 1.4 * fbm(vec3(c, sz + uTime)); a2 = 1.4 * fbm(vec3(c.yx + 17., sz + 40. + uTime)); }
   return tint(hs, a1, a2); }
 // the same, the noise read at a point of space (a region on a cylinder: see FRAG2, strips)
-vec3 shadeP(vec3 P, uint hs) { P *= 10. * uScale; float sz = 3.7 * float(hs & 1023u);
+vec3 shadeP(vec3 P, uint hs) { if (uFlat > .5) return tint(hs, 0., 0.); P *= 10. * uScale; float sz = 3.7 * float(hs & 1023u);
   return tint(hs, 1.4 * fbm4(vec4(P, sz + uTime)), 1.4 * fbm4(vec4(P.yx + 17., P.z, sz + 40. + uTime))); }`;
 const TINT = `
 vec3 tint(uint hs, float a1, float a2) {
@@ -350,6 +366,18 @@ void tex(vec3 p0, vec3 u, vec3 v) {
   // circle about the region's middle, and the one point is the same for the whole circle. That is known without walking:
   // the noise is read along one ray from the middle, at the point's distance out (rings).
   bool ring = end < 0 && hasCen, two = end < 0 && !ring; vec3 cen0 = cen; int Nb = 0; float zb = p0.z; p = p0;
+  // A region that turns about its middle is, in truth, only the disk about the middle that clears every wall its orbit
+  // meets: a point further out than that is cut off sooner or later, however many steps it shares with the middle. Near a
+  // stop the turn is slight and the cuts come late, later than the depth followed, so such points still look to be of the
+  // region, far out, and the rings ran on to the rim where they are all one color (user 2026-12-23, of the square near
+  // r = 0.2735: "a yellow circular band around the entire perimeter; geometrically this doesn't make sense"). So: the
+  // middle is taken once round its period, the nearest wall noted (uL are unit normals: their product with a point is the
+  // sinh of its distance), and a pixel further from the middle than that is not of the region: fine web not yet cut,
+  // given the one key of everything unfollowed and drawn dark, as the smallest regions are.
+  if (ring && n > 0) { vec3 cj = cen0; float dw = 1e9;
+    for (int j = 0; j < 6000; j++) { if (j >= n) break; int idx = turnAbout(cj); if (idx < 0) break;
+      dw = min(dw, min(abs(dot(uL[idx], cj)), abs(dot(uL[(idx + uK - 1) % uK], cj)))); vec3 C = uC[idx]; cj = -cj - 2. * md(cj, C) * C; cj.z = sqrt(1. + dot(cj.xy, cj.xy)); }
+    float ch = -md(p0, cen0); if (sqrt(max(0., ch * ch - 1.)) > 1.03 * dw + 1e-3) { hs = 0x9e3779b9u; h1 = float((hs >> 16) & 255u) / 255.; h2 = float((hs >> 24) & 255u) / 255.; m = 0.; } }
   if (two) for (int j = 0; j < 6000; j++) { if (j >= N) break;
     int idx = turnBack(p); if (idx < 0) break; vec3 C = uC[idx], pn = -p - 2. * md(p, C) * C; pn.z = sqrt(1. + dot(pn.xy, pn.xy)); if (pn.z > 1e6) break;
     // (no further back than the orbit's way in from far out: the point wanted is where it passes nearest the middle, and a
@@ -491,10 +519,10 @@ function glInit() {
     const prog = frag => { const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, frag)); gl.linkProgram(pr);
       if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr)); return pr; };
     glFloat = !!gl.getExtension('EXT_color_buffer_float') && !/[?&]direct\b/.test(location.search);
-    glP2 = prog(FRAG2); glU2 = {}; for (const n of ['uA', 'uB', 'uID', 'uCell', 'uCells', 'uModel2', 'uCenter2', 'uD2', 'uPx', 'uDirect', 'uGrad', 'uGradOn', 'uScale', 'uHueW', 'uTime']) glU2[n] = gl.getUniformLocation(glP2, n);
+    glP2 = prog(FRAG2); glU2 = {}; for (const n of ['uA', 'uB', 'uID', 'uCell', 'uCells', 'uModel2', 'uCenter2', 'uD2', 'uPx', 'uDirect', 'uGrad', 'uGradOn', 'uScale', 'uHueW', 'uTime', 'uFlat']) glU2[n] = gl.getUniformLocation(glP2, n);
     glFB = gl.createFramebuffer(); glFB2 = gl.createFramebuffer(); glT = [gl.createTexture(), gl.createTexture(), gl.createTexture()]; glTsize = ''; geomKey = '';
     const pr = glP = prog(FRAG); gl.useProgram(pr); glU = {};
-    for (const n of ['uK', 'uSteps', 'uModel', 'uMode', 'uDirect', 'uC', 'uL', 'uC2', 'uC3', 'uGrad', 'uGradOn', 'uCenter', 'uD', 'uHalf', 'uInk', 'uFade', 'uThin', 'uPx', 'uScale', 'uHueW', 'uTime', 'uID', 'uCell', 'uCells']) glU[n] = gl.getUniformLocation(pr, n);
+    for (const n of ['uK', 'uSteps', 'uModel', 'uMode', 'uDirect', 'uC', 'uL', 'uC2', 'uC3', 'uGrad', 'uGradOn', 'uCenter', 'uD', 'uHalf', 'uInk', 'uFade', 'uThin', 'uPx', 'uScale', 'uHueW', 'uTime', 'uFlat', 'uID', 'uCell', 'uCells']) glU[n] = gl.getUniformLocation(pr, n);
   } catch (e) { console.warn('Outer Billiards: no GPU web, drawing it on the CPU.', e); gl = null; }
   glKey = '';
 }
@@ -513,7 +541,12 @@ let deep = { gen: -1, d: 0 };                        // the deepest web drawn of
 const cellDepth = () => moving() || deep.gen !== gen ? depth() : Math.max(depth(), deep.d);
 const INK = () => S.ec ? hsv2rgb(S.ec.h, S.ec.s, S.ec.v) : [0x1f / 255, 0x7a / 255, 0x1f / 255];   // the web's color: the notebook's green, or the one a click put on an edge
 const BG = () => S.bg ? css({ ...S.bg, a: 1 }) : '#17181c';
-const webKey = (w, h, q) => [gen, INK(), depth(), S.model, w, h, q, cx0, cy0, D, +S.wf, +S.wda, +S.wdw, +S.wn, S.ns, S.nh, +S.nt, (g => g ? g.name + g.stops : '')(noiseGrad())].join();
+// The regions are filled on the GPU for the texture (S.wn) and for autocolor (S.auto) alike, the second with no noise
+// (user 2026-12-23: "for small regions and solid color option is there a way to go to gpu to fill in those in (as w
+// noise)"; "the colors should come from the selected or keyed gradient"). fillGrad: the gradient they are colored from.
+const FILL = () => S.wn || S.auto;
+const fillGrad = () => S.auto ? autoGrad() : noiseGrad();
+const webKey = (w, h, q) => [gen, INK(), depth(), S.model, w, h, q, cx0, cy0, D, +S.wf, +S.wda, +S.wdw, +S.wn, +S.auto, S.ns, S.nh, +S.nt, (g => g ? g.name + g.stops : '')(fillGrad())].join();
 // the texture layer (S.wn): the same shader in mode 1, kept in a canvas of its own and drawn under everything else
 const noiseCv = document.createElement('canvas'); let noiseOK = false;
 // The noise moves in time (user 2026-12-23: "have noise vary in time -- a slice of 3d noise"): the slice drifts NOISE_RATE of
@@ -527,17 +560,21 @@ const NPMIN = .1, NPMAX = 10; let noiseT = 0, noiseAt = performance.now();
 // of a saved video: "it looks like the frame rate stutters ... it should be saved smooth": the texture had moved by the time
 // each frame took to draw, unevenly, and stood still through the holds at the stops)
 function noiseTime() { const now = performance.now(); if (rec) { noiseAt = now; return (noiseT + (S.nt ? rec.clock * NOISE_RATE * S.np : 0)) % 1000; } if (S.nt) noiseT += (now - noiseAt) / 1000 * NOISE_RATE * S.np; noiseAt = now; return noiseT % 1000; }
-function shadeU(U) { const gr = noiseGrad(); gl.uniform1f(U.uGradOn, gr ? 1 : 0);
+function shadeU(U) { const gr = fillGrad(); gl.uniform1f(U.uGradOn, gr ? 1 : 0); gl.uniform1f(U.uFlat, S.auto ? 1 : 0);
   if (gr) gl.uniform3fv(U.uGrad, new Float32Array(Array.from({ length: 17 }, (_, i) => cgsUI.gradientAt(gr, i / 16).map(x => x / 255)).flat()));
   gl.uniform1f(U.uScale, S.ns); gl.uniform1f(U.uHueW, S.nh); gl.uniform1f(U.uTime, noiseTime()); }
-function noisePass(d) { noiseOK = false; if (!S.wn || !webArgs) return; const { w, h, q, H } = webArgs, t0 = performance.now();
+function noisePass(d) { noiseOK = false; if (!FILL() || !webArgs) return; const { w, h, q, H } = webArgs, t0 = performance.now();
   // first into two textures (the picture; orbit and distance to the walls), then the second pass into a third
   if (glTsize !== w + ',' + h) { glTsize = w + ',' + h; glT.forEach((t, i) => { gl.bindTexture(gl.TEXTURE_2D, t); if (i === 0 && glFloat) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, null); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, i < 2 ? glFB : glFB2); gl.framebufferTexture2D(gl.FRAMEBUFFER, i < 2 ? gl.COLOR_ATTACHMENT0 + i : gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); });
     noisePx = new Uint8ClampedArray(w * h * 4); geomKey = ''; }
   // the map back: only when the table, the view or the depth is new
-  const cells = texUpload(w, h, q), gk = [gen, d, S.model, w, h, q, cx0, cy0, D, cells ? TX.key : ''].join();   // (the regions found are part of it: their pixels are skipped)
+  const cells = texUpload(w, h, q), gk = [gen, d, S.model, w, h, q, cx0, cy0, D, cells ? TX.key + '#' + TX.ver : ''].join();
+  // (the regions found are part of it, and each time more are found: their pixels are skipped by the first pass, and a
+  // region drawn later rubs out a line along its walls that can take edge pixels from one drawn before; a pixel skipped
+  // and then rubbed out had no orbit at all, and came out in the gradient's first color: red ticks on the rims of disks, and
+  // black specks, in the square at r = 0.48727, user 2026-12-23, "weird errors here")
   if (!glFloat || gk !== geomKey) { geomKey = gk; geomN++; gl.uniform1i(glU.uCells, cells ? 1 : 0); gl.uniform1i(glU.uID, 2); gl.uniform1i(glU.uCell, 3);
     gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, glFB); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
     webRows(w, h, q, H, d, 0, h, 1); }
@@ -571,7 +608,7 @@ function gpuWeb(w, h, q, H, film) {
     if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
     webDepth = depth(); noisePass(webDepth); webRows(w, h, q, H, webDepth, 0, h); webSrc = glc; fineY = 0; stillAt = performance.now(); return; }
   if (S.wn && S.nt && !film && performance.now() >= noiseNext) noisePass(depth());   // the texture, moving in time
-  else if (S.wn && TX.ver !== TX.drawn && !(film && rec && rec.hi)) noisePass(depth());   // more whole regions found since
+  else if (FILL() && TX.ver !== TX.drawn && !(film && rec && rec.hi)) noisePass(depth());   // more whole regions found since
   if (S.wn && S.nt && film && rec && !rec.hi) noisePass(webDepth);   // and in every frame of a video, the holds too (a high res frame's is made in hiresWeb)
   if (film || moving() || performance.now() - stillAt < STILL) return;
   const d = FINE.find(x => x > webDepth); if (!d) return;
@@ -604,7 +641,7 @@ function webRows(w, h, q, H, steps, y, n, mode = 0) {
 
 // ---- state (the Manipulate's controls, plus the radius and the colored regions) ----
 const DEFAULT = { k: 5, r: .5,                        // earlier than the right-angled pentagon's stop, so play runs through it (user 2026-12-18)
-  model: 'poincare', hi: false, wf: false, wo: 1, wda: true, wdw: true, auto: false, autoMin: 12, wn: true, ns: 1, nh: .3, nt: true, np: 1, ng: true, ag: false, agn: 'SandyTerrain', ngn: 'SandyTerrain', aun: 'SandyTerrain',   // (user 2026-12-23: "default is pentagon with desert gradient and noise on")
+  model: 'poincare', hi: false, wf: false, wo: 1, wda: true, wdw: true, auto: false, autoMin: 12, wn: true, ns: 1, nh: .3, nt: true, np: 1, ng: true, ag: false, agn: 'SandyTerrain', pg: 'SandyTerrain', cm: 'solid', ngn: 'SandyTerrain', aun: 'SandyTerrain',   // (user 2026-12-23: "default is pentagon with desert gradient and noise on")
     // ns, nh: the texture's scale and range of hues; ag, agn: autocolor within a gradient, and which
     // wf: web lines by depth (deeper ones lighter and thinner, the top darker)
   speed: .25, from: 0.05, to: 3, pt: [0, -0.8], regions: [], adv: false, kf: { g: [], w: [], c: [] },
@@ -613,11 +650,13 @@ const DEFAULT = { k: 5, r: .5,                        // earlier than the right-
   fam: { h: .58, s: .5, v: .97, a: 1 }, next: { h: .58, s: .5, v: .97, a: 1 } };
 const S = JSON.parse(JSON.stringify(DEFAULT));
 const r3 = x => +x.toFixed(3);
-const snap = () => ({ k: S.k, r: +S.r.toFixed(5), model: S.model, hi: S.hi ? 1 : 0, wf: +S.wf, wo: +S.wo.toFixed(3), wda: +S.wda, wdw: +S.wdw, ngn: S.ngn, aun: S.aun, auto: +S.auto, autoMin: +S.autoMin.toFixed(1), wn: +S.wn, ns: +S.ns.toFixed(3), nh: +S.nh.toFixed(3), nt: +S.nt, np: +S.np.toFixed(3), ng: +S.ng, ag: +S.ag, agn: S.agn, speed: +S.speed.toPrecision(3), from: +S.from.toFixed(5), to: +S.to.toFixed(5),
+const snap = () => ({ k: S.k, r: +S.r.toFixed(5), model: S.model, hi: S.hi ? 1 : 0, wf: +S.wf, wo: +S.wo.toFixed(3), wda: +S.wda, wdw: +S.wdw, ngn: S.ngn, aun: S.aun, pg: S.pg, cm: S.cm, auto: +S.auto, autoMin: +S.autoMin.toFixed(1), wn: +S.wn, ns: +S.ns.toFixed(3), nh: +S.nh.toFixed(3), nt: +S.nt, np: +S.np.toFixed(3), ng: +S.ng, ag: +S.ag, agn: S.agn, speed: +S.speed.toPrecision(3), from: +S.from.toFixed(5), to: +S.to.toFixed(5),
+  dir: pdir, ...(view.z !== 1 || view.x !== 0 || view.y !== 0 ? { vw: [+view.x.toFixed(5), +view.y.toFixed(5), +view.z.toFixed(4)] } : {}),   // all of the state (user 2026-12-23: "all of the state is saved"): the direction of play, the view where it is zoomed or moved
   regions: S.regions.map(g => ({ pt: g.pt.map(x => +x.toFixed(6)), c: hsv(g.c), f: g.f ? 1 : 0 })),
   fam: hsv(S.fam), next: hsv(S.next), ...(S.tc ? { tc: hsv(S.tc) } : {}), ...(S.bg ? { bg: hsv(S.bg) } : {}), ...(S.ec ? { ec: hsv(S.ec) } : {}), adv: +S.adv, ...(KT.some(t => S.kf[t].length) ? { kf: Object.fromEntries(KT.map(t => [t, S.kf[t].map(f => ({ r: +f.r.toFixed(5), v: t === 'g' || !f.v ? f.v : hsv(f.v) }))])) } : {}) });
 const hsv = c => ({ h: r3(c.h), s: r3(c.s), v: r3(c.v), a: r3(c.a ?? 1) });
 let undo = [], redo = [];
+let playing = false, pdir = 1, holdUntil = 0, last = 0;   // the animation (here, above the state's first use: the direction is part of the state)
 function commit() { kfKeep();
   // With keyframes set, the gradient is always theirs (user 2026-12-23: "animation gradient always overrides any gradient on
   // the noise subpanel"; asked, the user chose: at all times, also right after loading and after the texture's drop): off a
@@ -638,11 +677,15 @@ function applyState(o) {
   S.wn = !!o.wn; S.auto = !!o.auto; S.autoMin = num(o.autoMin, S.autoMin, AMIN, AMAX);
   S.ns = num(o.ns, 1, NSMIN, NSMAX); S.nh = num(o.nh, .3, 0, 1); S.nt = o.nt === undefined ? true : !!o.nt; S.np = num(o.np, 1, NPMIN, NPMAX); S.ng = !!o.ng;
   S.ag = !!o.ag; if (typeof o.agn === 'string') S.agn = o.agn;
+  S.pg = typeof o.pg === 'string' ? o.pg : S.agn; S.cm = o.cm === 'grad' ? 'grad' : 'solid';   // the gradient selected on the color panel; which part of that panel shows
   S.ngn = typeof o.ngn === 'string' ? o.ngn : S.agn; S.aun = typeof o.aun === 'string' ? o.aun : S.agn;   // older states: one gradient for both
   if (S.wn && S.auto) S.auto = false;                  // texture and autocolor: at most one on (user 2026-12-23)
   S.speed = num(o.speed, S.speed, SPMIN, SPMAX); S.from = num(o.from, S.from, RMIN, 3); S.to = num(o.to, S.to, RMIN, 3);
   const isPt = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && Math.hypot(...p) < 1;
   const col = (c, d) => { c = c && typeof c === 'object' ? c : {}; return { h: num(c.h, d.h, 0, 1), s: num(c.s, d.s, 0, 1), v: num(c.v, d.v, 0, 1), a: num(c.a, d.a ?? 1, 0, 1) }; };
+  if (o.dir === 1 || o.dir === -1) pdir = o.dir;
+  if (Array.isArray(o.vw) && o.vw.length === 3 && o.vw.every(Number.isFinite)) { view.x = Math.max(-1, Math.min(1, o.vw[0])); view.y = Math.max(-1, Math.min(1, o.vw[1])); view.z = Math.max(1, Math.min(2000, o.vw[2])); }
+  else if (o.k !== undefined) { view.x = 0; view.y = 0; view.z = 1; }   // a whole state with no view: the whole disk
   if (Array.isArray(o.regions)) S.regions = o.regions.filter(g => g && isPt(g.pt)).slice(0, 60).map(g =>
     ({ pt: g.pt.slice(), c: col(g.c, { h: 0, s: .55, v: .95, a: 1 }), f: g.f === undefined ? 1 : +!!g.f }));   // older states: regions only
   if (o.fam) S.fam = col(o.fam, S.fam); if (o.next) S.next = col(o.next, S.next);
@@ -680,7 +723,7 @@ const view = { z: 1, x: 0, y: 0 };
 function zoomAt(X, Y, f, dX = 0, dY = 0) {           // X, Y in css px on the canvas; dX, dY: a pan in css px
   const q = toDisk(X, Y), z = Math.max(1, Math.min(2000, view.z * f)), Dn = D0 * z;
   const ncx = X + dX - Dn * q[0], ncy = Y + dY + Dn * q[1], lim = 1 - 1 / z;
-  view.z = z; view.x = Math.max(-lim, Math.min(lim, (mx0 - ncx) / Dn)); view.y = Math.max(-lim, Math.min(lim, (ncy - my0) / Dn));
+  view.z = z; view.x = Math.max(-lim, Math.min(lim, (mx0 - ncx) / Dn)); view.y = Math.max(-lim, Math.min(lim, (ncy - my0) / Dn)); remember();
   D = Dn; cx0 = mx0 - D * view.x; cy0 = my0 + D * view.y;
 }
 const toScr = ([x, y]) => [cx0 + D * x, cy0 - D * y];
@@ -733,7 +776,7 @@ const AMIN = 4, AMAX = 80, NSMIN = .1436, NSMAX = 1.587;   // the grain slider: 
 // autocolor within a gradient (user 2026-12-23): the kit's preloaded gradients; an orbit's place along the picked one is its hash
 let KFG = null;                                      // color keyframes: the gradient now mixed between two of them (see kfApply)
 let GRADS = []; cgsUI.gradients().then(l => { GRADS = l; });
-const autoGrad = () => S.ag ? KFG || GRADS.find(g => g.name === (S.aun || S.agn)) || GRADS[0] : null;
+const autoGrad = () => KFG || GRADS.find(g => g.name === S.agn) || GRADS[0] || null;   // autocolor: always from the gradient in use (the keys', else the one selected)
 const noiseGrad = () => S.ng ? KFG || GRADS.find(g => g.name === (S.ngn || S.agn)) || GRADS[0] : null;   // the texture within a gradient: its own switch and pick
 const maskCv = document.createElement('canvas'), MS = 320; maskCv.width = maskCv.height = MS;
 const maskCtx = maskCv.getContext('2d', { willReadFrequently: true });
@@ -792,7 +835,7 @@ function orbitHash(w, k) { const n = w.length, d = w.map((x, i) => (w[(i + 1) % 
 // A strip (see FRAG2): a region with a word that reaches the circle at infinity. Its way back to itself, M, the word's
 // half-turns one after another, slides it along an axis: M has eigenvalues e^L, 1, e^-L; the 1's vector N is the normal of
 // the axis's plane, the other two (null vectors) the axis's ends. Each copy gets them carried to it. p0: a point of it.
-function stripOf(w, p0) { const n = w.length; if (!p0 || n > 200) return null;
+function stripOf(w, p0) { const n = w.length; if (!p0 || n > 64) return null;   // (short words only: the long ones met are slivers at the rim)
   const c0 = OB.cell(G, p0, Math.min(cellDepth(), 400) + 1); if (!c0.length || !OB.inCell(c0, p0) || !c0.some(v => v[2])) return null;
   const mul = (A, B) => A.map(r => [0, 1, 2].map(c => r[0] * B[0][c] + r[1] * B[1][c] + r[2] * B[2][c])), mv = (M, v) => M.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
   const ap = (M, p) => { const q = mv(M, [p[0], p[1], 1]); return [q[0] / q[2], q[1] / q[2]]; }, md = (a, b) => a[0] * b[0] + a[1] * b[1] - a[2] * b[2];
@@ -827,7 +870,12 @@ function turnCentre(w) { if (w.length > 400) return null; let M = [[1, 0, 0], [0
   if (!N || !(N[0] * N[0] + N[1] * N[1] < N[2] * N[2] * (1 - 1e-9))) return null; return [N[0] / N[2], N[1] / N[2]]; }
 const STRIPS = !/[?&]nostrips\b/.test(location.search);   // the cylinder for a region slid along an axis (stripOf); ?nostrips turns it off
 function texOf(w, p0) { const n = w.length; if (n > 4000) return null; let f = OB.fixed(G, w), out = false;
-  if (!f) { f = p0 ? turnCentre(w) : null; out = true; if (!f) return STRIPS ? stripOf(w, p0) : null; }
+  // (A region whose way back is a turn about a point outside it, inside the table, was also taken as a whole region for a
+  // few hours of 2026-12-23. Taken out: near the square's r = 0.2739 it caught slivers at the rim with words 200 to 400
+  // long, hundreds of copies each, all drawn as rings about the table's middle, so in one color: a band right round the
+  // perimeter that is not there (user: "a yellow circular band around the entire perimeter; geometrically this doesn't
+  // make sense"). Such regions are the first pass's again. turnCentre is kept for the record, unused.)
+  if (!f) return STRIPS ? stripOf(w, p0) : null;
   const c0 = OB.cell(G, out ? p0 : f, Math.min(cellDepth(), 400) + 1); if (!c0.length || !OB.inCell(c0, out ? p0 : f)) return null;
   // Only regions this can be trusted for (user 2026-12-23, of a square at r = 0.1895: "whatever is happening here is totally
   // wrong": a sliver at the rim, taken for a periodic region 1028 steps long, was carried round by matrices too large to
@@ -852,6 +900,17 @@ function texOf(w, p0) { const n = w.length; if (n > 4000) return null; let f = O
   let th = seen(cells[0].a, k2p(ap(P, u0))) - cells[0].ang; th = ((th % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
   let kind = -1; if (Math.min(th, 2 * Math.PI - th) < 1e-7) kind = 1;
   else for (let m = 2, mm = Math.floor(depth() / n); m <= mm; m++) { const x = m * th / (2 * Math.PI); if (Math.abs(x - Math.round(x)) < 1e-6 * m) { kind = m; break; } }
+  // A region that turns and never comes back the same way is only the disk about its middle that clears its walls (see tex,
+  // "the disk"): its polygon here, cut by the steps followed, is larger, with corners and, near a stop, long spikes that are
+  // not of the region (user 2026-12-23, of the square at r = 0.48727: "weird errors here": dark red spikes between the
+  // disks, and disks blotched where another orbit's spike lay over them). So each copy is drawn as that disk, a 32-gon,
+  // and the rest is the first pass's. sh: sinh of the middle's distance to its nearest wall (the walls are c0's sides).
+  if (kind === -1) { let sh = 1e9; const sf = Math.sqrt(1 - f[0] * f[0] - f[1] * f[1]);
+    c0.forEach((v, i) => { if (v[2]) return; const B = c0[(i + 1) % c0.length], l = [v[1] - B[1], B[0] - v[0], v[0] * B[1] - v[1] * B[0]], nn = l[0] * l[0] + l[1] * l[1] - l[2] * l[2];
+      if (nn > 0) sh = Math.min(sh, Math.abs(l[0] * f[0] + l[1] * f[1] + l[2]) / (sf * Math.sqrt(nn))); });
+    if (!(sh < 1e8)) return null; const tau = Math.tanh(Math.asinh(sh) / 2);
+    for (const c of cells) { const a = c.a; c.poly = Array.from({ length: 32 }, (_, i) => { const th = i * Math.PI / 16, wx = tau * Math.cos(th), wy = tau * Math.sin(th);
+      const dr = 1 + a[0] * wx + a[1] * wy, di = a[0] * wy - a[1] * wx, nx = wx + a[0], ny = wy + a[1], dd = dr * dr + di * di, k = OB.poinc2klein([(nx * dr + ny * di) / dd, (ny * dr - nx * di) / dd]); return [k[0], k[1], 0]; }); } }
   let J = 0; const less = (a, b) => { for (let i = 0; i < 40; i++) { const x = w[(((a - 40 + i) % n) + n) % n], y = w[(((b - 40 + i) % n) + n) % n]; if (x !== y) return x < y; } return false; };
   for (let j = 1; j < n; j++) if (less(j, J)) J = j;
   const b = cells[J].a, pv = c0.map(v => k2p(v)), a0 = cells[0].a; let r0 = 1e9;
@@ -911,10 +970,10 @@ function draw(film = false) {
   if (dirty) { setupTable(); if (!gl) web = buildWeb(); dirty = false; }
   // disk
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx0, cy0, D, 0, 7); ctx.fill();
-  if (gl) { const q = moving() ? Math.min(dpr, 1) : dpr; if (S.wn && glFloat && !S.auto) texCells(Math.round(W * q), Math.round(H * q), q, H, film); gpuWeb(Math.round(W * q), Math.round(H * q), q, H, film);   // worked out here, drawn below
-    if (S.wn && noiseOK) ctx.drawImage(noiseCv, 0, 0, W, H); }
+  if (gl) { const q = moving() ? Math.min(dpr, 1) : dpr; if (FILL() && glFloat) texCells(Math.round(W * q), Math.round(H * q), q, H, film); gpuWeb(Math.round(W * q), Math.round(H * q), q, H, film);   // worked out here, drawn below
+    if (FILL() && noiseOK) ctx.drawImage(noiseCv, 0, 0, W, H); }
   // autocolor, under everything else; then the colored regions, under the web
-  if (S.auto) { autoStep(film ? (rec && rec.hi ? 8000 : 2500) : moving() ? 8 : 12, moving() && !film); autoDraw(W, H, dpr); }
+  if (S.auto && !gl) { autoStep(film ? 2500 : moving() ? 8 : 12, moving() && !film); autoDraw(W, H, dpr); }   // (without the GPU: the older fill, regions 12 px and up, as polygons)
   for (const g of S.regions) { if (!g.f) continue; const cells = cellsOf(g); if (!cells.length) continue; ctx.fillStyle = css(g.c); ctx.beginPath(); cells.forEach(cellPath); ctx.fill(); }
   // the orbit: only of the point under the mouse (or finger), only while it is over the disk, never kept or drawn otherwise
   // (user 2026-12-18). No dots (but with Option held: below): every region its points lie in is colored in the selected color (the picker's, which a click
@@ -1010,28 +1069,31 @@ function kfKeep() { if (rec || !S.adv) return; let ch = false;
 // the gradient tray shows the gradient in use: on a keyframe, that keyframe's (user 2026-12-23: "highlight selected gradient
 // when keyframe selected"); between two keyframes of different gradients it is a mix, and none is lit
 function trayShow() { let t; try { t = gradTray; } catch { return; }   // (not yet made when the page first builds)
-  t.ready.then(() => { t.set(KFG ? '' : S.agn); gradStrip(); }); }
+  t.ready.then(() => { t.set(S.pg); gradStrip(); }); }
 // The gradient in use, shown on the color panel as a strip; a press on it, a drag along it or letting go on it takes the
 // color there as the current color (user 2026-12-23: "when a gradient is selected from palette, show the gradient in the
 // color panel, and allow selection from it, by clicking", "dragging or releasing").
-const gradNow = () => KFG || GRADS.find(g => g.name === S.agn) || GRADS[0] || null;
-function gradStrip() { const g = gradNow(); if (g) $('gradpick').style.background = cgsUI.gradientCss(g); }
+const gradNow = () => GRADS.find(g => g.name === S.pg) || GRADS[0] || null;   // the selected gradient (the tray's lit strip), whatever gradient the keys have the texture in now
+function gradStrip() { const g = gradNow(); if (g) $('gradpick').style.background = 'linear-gradient(180deg,' + g.stops.join(',') + ')'; }   // upright: its first color at the top
 // A color chosen (on the picker or from the strip) is also the selected key's, as a gradient picked is the gradient key's
 // (user 2026-12-23: "same thing on all keys as for the gradient fill: when color updated, so is selected key"): the
 // selected key is the one the radius is on in the row last touched, the web's or the center's.
-// A color chosen that went into no key is held for HOLD_MS (user 2026-12-23: "allow some persistence in color selection so
-// can move from key in noise, get color from grad, then click on key in poly putting in color"): a press on a key of the
-// web's row or the center's within that time puts it in that key (and each such press holds it as long again, for the
-// next key). A color that did go into a key is not held, so going
-// on to look at another key does not paint it.
-const HOLD_MS = 30000; let held = null;
-const heldColor = () => held && performance.now() - held.at < HOLD_MS ? held.c : null;
-function colorToKey(c) { const v = { h: c.h, s: c.s, v: c.v, a: 1 };
-  if (!S.adv || rec || kfSelT === 'g' || !kfAt(kfSelT)) { held = { c: v, at: performance.now() }; return false; }
-  held = null; S[KFS[kfSelT]] = v; return true; }
+// (A key is never painted by pressing it: user 2026-12-23, "Work it in this order: select key frame, then select color. Or
+// if color/gradient is selected, when key created that becomes the key. Do not, then, paint a key with the selected
+// color/gradient when it is clicked (otherwise how to select it)". The color held for the next key pressed, of earlier
+// that day, is gone.)
+// The fill row (g) takes a key of either kind (user 2026-12-23: "when gradient is selected, and a key created on the fill
+// timeline, make the key a gradient"): with gradients showing on the color panel a new key there is the selected
+// gradient; with solid color showing it is the current color, kept as a gradient of that one color, so the two kinds
+// mix along the radius like any two gradients. fillKey: what a new key of that row would hold now.
+const solidStops = c => Array(17).fill('#' + hsv2rgb(c.h, c.s, c.v).map(x => Math.round(255 * x).toString(16).padStart(2, '0')).join(''));
+const fillKey = () => S.cm === 'grad' ? S.pg : solidStops(S.next);
+function colorToKey(c, bar) { if (!S.adv || rec || !kfAt(kfSelT)) return false;
+  if (kfSelT === 'g') { if (bar) return false; kfAt('g').v = solidStops(c); kfApply('g'); kfRows(); return true; }   // the picker on a selected fill key: that key, solid (a color taken from the gradient bar is not put on it)
+  S[KFS[kfSelT]] = { h: c.h, s: c.s, v: c.v, a: 1 }; return true; }
 { const el = $('gradpick'); let down = false;
-  const take = e => { const g = gradNow(); if (!g) return; const b = el.getBoundingClientRect(), c = rgb2hsv(cgsUI.gradientAt(g, (e.clientX - b.left) / b.width));
-    S.fam = { ...c }; S.next = { ...c }; syncColor(); colorToKey(c); remember(); };
+  const take = e => { const g = gradNow(); if (!g) return; const b = el.getBoundingClientRect(), c = rgb2hsv(cgsUI.gradientAt(g, (e.clientY - b.top) / b.height));
+    S.fam = { ...c }; S.next = { ...c }; syncColor(); colorToKey(c, true); remember(); };
   el.addEventListener('pointerdown', e => { down = true; el.setPointerCapture(e.pointerId); take(e); });
   el.addEventListener('pointermove', e => { if (down) take(e); });
   el.addEventListener('pointerup', e => { if (!down) return; down = false; take(e); commit(); });
@@ -1041,44 +1103,52 @@ const KFI = { g: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin
   w: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17.500a9 9 0 0 1 18 0"/><path d="M3 17.500a4.500 4.500 0 0 1 9 0a4.500 4.500 0 0 1 9 0"/></svg>',
   c: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l7.600 5.500-2.900 9h-9.400l-2.900-9z" fill="currentColor" fill-opacity=".35"/></svg>' };
 const KFN = { g: "the regions' gradient", w: "the web's color", c: "the center polygon's color" };
-let kfBody = null, kfSelT = 'g', kfDrag = null, kfLast = null;
+let kfBody = null, kfSelT = 'g', kfDrag = null, kfLast = null, kfBusy = 0;   // kfBusy: when a key was last pressed or let go (a click just after is its own, not one for the line under it)
 const kfLeft = r => (r - RMIN) / (RMAX() - RMIN) * 100 + '%';
 function kfRows() { if (!kfBody) return; kfSw.set('adv', S.adv);
   for (const row of kfBody.querySelectorAll('.ob-kfrow')) { const t = row.dataset.t;
-    row.querySelector('.ob-kftrack').innerHTML = '<i></i>' + S.kf[t].filter(f => f.r >= RMIN && f.r <= RMAX()).map(f => { const st = t === 'g' ? kfStops(f.v) : null;
+    row.querySelector('.ob-kftrack').innerHTML = '<i></i><u></u>' + S.kf[t].filter(f => f.r >= RMIN && f.r <= RMAX()).map(f => { const st = t === 'g' ? kfStops(f.v) : null;
       const bg = t === 'g' ? `linear-gradient(135deg,${st[2]},${st[14]})` : f.v ? css({ ...f.v, a: 1 }) : `rgb(${DEF[t]})`;
       return `<b data-r="${f.r}" style="left:${kfLeft(f.r)};background:${bg}"></b>`; }).join(''); }
   kfButton(); }
-function kfButton() { if (!kfBody) return; if (S.adv && S.kf.g.length && !rec) trayShow();
+function kfButton() { if (!kfBody) return;
+  // on a gradient key (not while the animation runs): its gradient is the one selected, lit in the tray and shown in the preview
+  { const f = kfAt('g'); if (f && !rec && !playing && typeof f.v === 'string' && S.pg !== f.v) { S.pg = f.v; trayShow(); } }
   for (const row of kfBody.querySelectorAll('.ob-kfrow')) { const t = row.dataset.t, f = kfAt(t), ic = row.querySelector('.ob-kficon');
     row.querySelector('.ob-kftrack i').style.left = kfLeft(Math.max(RMIN, Math.min(RMAX(), S.r)));
-    ic.classList.toggle('on', !!f); ic.classList.toggle('has', S.kf[t].length > 0); ic.dataset.tip = S.kf[t].length ? 'Remove all the keys of ' + KFN[t] : KFN[t][0].toUpperCase() + KFN[t].slice(1) + ': double click on its line to put a key there'; ic.setAttribute('aria-label', ic.dataset.tip);
+    ic.classList.toggle('on', !!f); ic.classList.toggle('has', S.kf[t].length > 0); ic.dataset.tip = S.kf[t].length ? 'Remove all the keys of ' + KFN[t] : KFN[t][0].toUpperCase() + KFN[t].slice(1) + ': press on its line to put a key there'; ic.setAttribute('aria-label', ic.dataset.tip);
     for (const m of row.querySelectorAll('b')) m.classList.toggle('on', !!f && Math.abs(+m.dataset.r - f.r) < KFTOL); } }
 const kfSw = cgsUI.switches({ el: '#kfsw', onToggle: (k, on) => { S.adv = on; kfApply(); kfRows(); trayShow(); commit(); }, items: [
   { key: 'adv', name: "Advanced: color keys along the radius for the regions' gradient, the web and the center polygon (off: just start and stop)",
     icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18"/><path d="M8 8.500l3.500 3.500-3.500 3.500-3.500-3.500z" fill="currentColor"/><path d="M16.500 9l3 3-3 3-3-3z"/></svg>',
     options: body => { kfBody = body; body.classList.add('ob-kf');
-      body.innerHTML = KT.map(t => `<div class="ob-kfrow" data-t="${t}"><button type="button" class="ob-kficon"><span class="ob-ico">${KFI[t]}</span><span class="ob-trash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 12.500h9l1-12.500M10 10.500v6M14 10.500v6"/></svg></span></button><div class="ob-kftrack"><i></i></div></div>`).join('');
+      body.innerHTML = KT.map(t => `<div class="ob-kfrow" data-t="${t}"><button type="button" class="ob-kficon"><span class="ob-ico">${KFI[t]}</span><span class="ob-trash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 12.500h9l1-12.500M10 10.500v6M14 10.500v6"/></svg></span></button><div class="ob-kftrack"><i></i><u></u></div></div>`).join('');
       // (user 2026-12-23: "double clicking on a point on key timeline puts key there with selected color or palette as
       // appropriate. double clicking on a key deletes it. hover over icon on left brings trashcan icon, erases all on that
       // row"; before, the icon added or removed a key at the radius, and a double click on it emptied the row.)
       // a row's icon: under the pointer it is a trashcan, and a press removes all of that row's keys, the other rows untouched
       body.addEventListener('click', e => { const ic = e.target.closest('.ob-kficon'); if (!ic || rec) return; const t = ic.parentElement.dataset.t; kfSelT = t; ic.blur();
         if (!S.kf[t].length) return; S.kf[t] = []; if (t === 'g') KFG = null; kfRows(); commit(); });
-      // a double click on a key removes it; on the line elsewhere, puts a key there (and the radius), holding the gradient
-      // now picked (its row) or the current color (the web's row, the center's)
-      body.addEventListener('dblclick', e => { if (rec) return; const tr = e.target.closest('.ob-kftrack'); if (!tr) return; e.preventDefault(); const t = tr.parentElement.dataset.t, b = e.target.closest('b'); kfSelT = t;
-        if (b) return;                                  // (a key: its double click is caught at the press, below)
-        const bx = tr.getBoundingClientRect(), lo = RMIN, hi = RMAX(); let r = lo + (e.clientX - bx.left) / bx.width * (hi - lo);
-        for (const st of stops) if (Math.abs(st.r - r) < 6 * (hi - lo) / bx.width) r = st.r;
-        r = Math.max(lo, Math.min(hi, r)); if (S.kf[t].some(g => Math.abs(g.r - r) < 2 * KFTOL)) return;
-        const v = t === 'g' ? (KFG ? KFG.stops.slice() : S.agn) : { h: S.next.h, s: S.next.s, v: S.next.v, a: 1 };
+      // Over a row's line, off its keys: a faint key follows the pointer, in the colors it would have, and a press puts it
+      // there, the radius with it (user 2026-12-23: "adding a key frame is not a green plus button (and needs to work) The
+      // hover is a key symbol trying to get placed"; before, a double click put it, under a copy cursor). It holds the
+      // gradient selected (its row) or the current color (the web's row, the center's). A double click on a key removes it.
+      const spot = (tr, x) => { const bx = tr.getBoundingClientRect(), lo = RMIN, hi = RMAX(); let r = lo + (x - bx.left) / bx.width * (hi - lo);
+        for (const st of stops) if (Math.abs(st.r - r) < 6 * (hi - lo) / bx.width) r = st.r; return Math.max(lo, Math.min(hi, r)); };
+      const ghost = e => { for (const u of body.querySelectorAll('.ob-kftrack u')) u.style.display = 'none';
+        if (!e || rec || kfDrag || e.pointerType === 'touch') return; const tr = e.target.closest('.ob-kftrack'); if (!tr || e.target.closest('b')) return;
+        const t = tr.parentElement.dataset.t, u = tr.querySelector('u'), st = t === 'g' ? kfStops(fillKey()) : null; if (!u) return;
+        u.style.left = kfLeft(spot(tr, e.clientX)); u.style.background = t === 'g' ? `linear-gradient(135deg,${st[2]},${st[14]})` : css({ ...S.next, a: 1 }); u.style.display = 'block'; };
+      body.addEventListener('pointermove', ghost); body.addEventListener('pointerleave', () => ghost(null));
+      body.addEventListener('click', e => { if (rec || performance.now() - kfBusy < 350) return; const tr = e.target.closest('.ob-kftrack'); if (!tr || e.target.closest('b')) return;
+        const t = tr.parentElement.dataset.t, r = spot(tr, e.clientX); kfSelT = t; if (S.kf[t].some(g => Math.abs(g.r - r) < 2 * KFTOL)) return;
+        const v = t === 'g' ? fillKey() : { h: S.next.h, s: S.next.s, v: S.next.v, a: 1 };
         S.kf[t].push({ r, v }); S.kf[t].sort((a, b) => a.r - b.r); stopPlay(); moveRadius(r); kfApply(); rIn.value = S.r; readout(); kfRows(); commit(); });
       // A key's mark: a press goes to it (it is then the one selected); dragged, it moves along the radius, snapping to stops
       // as the slider does; Delete (or Backspace) removes the selected one (user 2026-12-23: "make keys draggable; delete key
       // removes selected key"). While it is dragged only its own mark is moved; its line is drawn again when it is let go.
       body.addEventListener('pointerdown', e => { const b = e.target.closest('.ob-kftrack b'); if (!b || rec) return; const t = b.closest('.ob-kfrow').dataset.t, f = S.kf[t].find(f => Math.abs(f.r - +b.dataset.r) < 1e-9); if (!f) return;
-        e.preventDefault(); stopPlay(); kfSelT = t;
+        e.preventDefault(); stopPlay(); kfSelT = t; kfBusy = performance.now();
         // a second press on the same key within 0.4 s: the double click that removes it (the browser's own dblclick does not
         // come, the key's mark being drawn again between the two presses)
         if (kfLast && kfLast.t === t && Math.abs(kfLast.r - f.r) < 1e-9 && performance.now() - kfLast.at < 400) { kfLast = null;
@@ -1086,7 +1156,6 @@ const kfSw = cgsUI.switches({ el: '#kfsw', onToggle: (k, on) => { S.adv = on; kf
         kfLast = { t, r: f.r, at: performance.now() };
         b.setPointerCapture(e.pointerId); kfDrag = { f, b, t, x: e.clientX, moved: false };
         moveRadius(f.r); kfApply();                    // (kfApply: also when the radius was on it already)
-        { const hc = t !== 'g' && heldColor(); if (hc) { f.v = { ...hc }; S[KFS[t]] = { ...hc }; b.style.background = css(hc); held.at = performance.now(); } }   // a held color goes into the key pressed
         rIn.value = S.r; readout(); });
       body.addEventListener('pointermove', e => { const d = kfDrag; if (!d) return; if (!d.moved && Math.abs(e.clientX - d.x) < 3) return; d.moved = true;
         const bx = d.b.parentElement.getBoundingClientRect(), lo = RMIN, hi = RMAX(); let r = lo + (e.clientX - bx.left) / bx.width * (hi - lo);
@@ -1094,7 +1163,7 @@ const kfSw = cgsUI.switches({ el: '#kfsw', onToggle: (k, on) => { S.adv = on; kf
         r = Math.max(lo, Math.min(hi, r)); if (S.kf[d.t].some(g => g !== d.f && Math.abs(g.r - r) < 2 * KFTOL)) return;   // not onto another key of its line
         d.f.r = r; S.kf[d.t].sort((a, b) => a.r - b.r); d.b.dataset.r = r; d.b.style.left = kfLeft(r);
         moveRadius(r); kfApply(); rIn.value = S.r; readout(); });
-      const drop = () => { if (!kfDrag) return; kfDrag = null; kfRows(); commit(); };
+      const drop = () => { if (!kfDrag) return; kfDrag = null; kfBusy = performance.now(); kfRows(); commit(); };
       body.addEventListener('pointerup', drop); body.addEventListener('pointercancel', drop); } }] });
 addEventListener('keydown', e => { if (e.key !== 'Delete' && e.key !== 'Backspace') return; const tg = e.target;
   if (rec || (tg !== document.body && tg !== rIn && !(tg instanceof HTMLButtonElement)) || tg.isContentEditable) return;
@@ -1154,11 +1223,12 @@ function placeKeys() { const f = r => (r - RMIN) / (RMAX() - RMIN) * 100 + '%';
 
 // animation speed, on a log scale from very slow (a thousandth of a unit of radius per second) to half a unit per second
 const SPMIN = .001, SPMAX = .5;
-const speed = cgsUI.islider({ el: '#speed', name: 'Animation speed', min: 0, max: 1, value: 0, fmt: () => S.speed.toPrecision(2) + ' radius per second',
-  icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17a8.5 8.5 0 1 1 17 0"/><path d="M12 17l4.5-5.5"/><path d="M6 13.5l1 .6M12 8.5v1.2M18 13.5l-1 .6"/></svg>',
+// the speed: the kit's arc key (user 2026-12-23: "replace the speed slider with a new ui standard interactive button much like
+// the polygon selector button ... 220 degrees of arc for a track, round slider along it. put to right of play")
+const speed = cgsUI.arcKey({ el: '#speed', name: 'Animation speed', value: 0, fmt: t => (SPMIN * Math.pow(SPMAX / SPMIN, t)).toPrecision(2) + ' radius per second',
+  icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16.500a8 8 0 0 1 16 0"/><path d="M12 16.500l4.500-5.500"/></svg>',
   onInput: t => { S.speed = SPMIN * Math.pow(SPMAX / SPMIN, t); remember(); }, onChange: () => commit() });
 
-let playing = false, pdir = 1, holdUntil = 0, last = 0;
 function stopPlay() { if (playing) { playing = false; buttons(); commit(); } }
 function step(t) {
   const dt = Math.min(.1, (t - last) / 1000); last = t;
@@ -1168,7 +1238,7 @@ function step(t) {
     if (hit) { r1 = hit.r; holdUntil = t + 900; }
     let end = false;                                  // stops at the end key, no bounce (user 2026-12-16); go then runs back
     if (r1 >= keyHi()) { r1 = keyHi(); pdir = -1; end = true; } if (r1 <= keyLo()) { r1 = keyLo(); pdir = 1; end = true; }
-    moveRadius(r1); rIn.value = r1; readout(); if (end) { stopPlay(); revTip(); }
+    moveRadius(r1); rIn.value = r1; readout(); if (end) { stopPlay(); buttons(); }
   }
   // how long a frame of the animation takes to draw on this computer, watched while it plays (for the video's time estimate)
   if (!rec) { const t0 = performance.now(), was = playing; draw(); if (was && gl) { gl.finish(); const d = performance.now() - t0; animMs = animMs ? animMs + .1 * (d - animMs) : d; } }
@@ -1313,41 +1383,48 @@ const webSw = cgsUI.switches({ el: '#webopts', cols: 4, onToggle: (k, on) => { S
       webCtl.nt = cgsUI.switches({ el: body.appendChild(document.createElement('div')), onToggle: (k, on) => { S[k] = on; commit(); }, items: [
         { key: 'nt', name: 'Texture moves in time', icon: SV + '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/></svg>' },
         { key: 'ng', name: 'Stay within a gradient (the drop gives it the one picked on the color panel)', icon: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><defs><linearGradient id="ob-gr2"><stop offset="0" stop-color="#3b2f8f"/><stop offset=".5" stop-color="#e0623a"/><stop offset="1" stop-color="#f6e27a"/></linearGradient></defs><rect x="3" y="7" width="18" height="10" rx="2" fill="url(#ob-gr2)"/></svg>' }] });
-      dropBtn(body, 'Give the texture the gradient now picked on the color panel', () => { S.ngn = S.agn; S.ng = true; KFG = null; webCtl.nt.set('ng', true); }); } },
-  { key: 'auto', name: 'Autocolor: every region by its orbit', icon: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="9" r="5.5" fill="#f0b65a"/><circle cx="17.5" cy="7.5" r="3.2" fill="#7fb0ee"/><circle cx="16" cy="16.5" r="4.2" fill="#e58aa0"/><circle cx="7" cy="18.5" r="2.3" fill="#8fd39a"/></svg>',
-    options: body => {
-      webCtl.am = cgsUI.islider({ el: body, name: 'Smallest region colored', min: 0, max: 1, value: logT(S.autoMin, AMIN, AMAX), fmt: () => Math.round(S.autoMin) + ' px wide',
-        icon: SV + '<circle cx="6" cy="14" r="2.5"/><circle cx="16" cy="12" r="5.5"/></svg>',
-        onInput: t => { S.autoMin = logV(t, AMIN, AMAX); remember(); }, onChange: () => commit() });
-      const sub = document.createElement('div'); body.appendChild(sub);
-      webCtl.ag = cgsUI.switches({ el: sub, onToggle: (k, on) => { S.ag = on; commit(); }, items: [
-        { key: 'ag', name: 'Stay within a gradient (the drop gives it the one picked on the color panel)', icon: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><defs><linearGradient id="ob-gr"><stop offset="0" stop-color="#3b2f8f"/><stop offset=".5" stop-color="#e0623a"/><stop offset="1" stop-color="#f6e27a"/></linearGradient></defs><rect x="3" y="7" width="18" height="10" rx="2" fill="url(#ob-gr)"/></svg>' }] });
-      dropBtn(body, 'Give autocolor the gradient now picked on the color panel', () => { S.aun = S.agn; S.ag = true; KFG = null; webCtl.ag.set('ag', true); }); } }] });
+      dropBtn(body, 'Give the texture the gradient now picked on the color panel', () => { S.ngn = S.pg; S.ng = true; KFG = null; webCtl.nt.set('ng', true); }); } },
+  { key: 'auto', name: 'Autocolor: every region by its orbit', icon: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="9" r="5.5" fill="#f0b65a"/><circle cx="17.5" cy="7.5" r="3.2" fill="#7fb0ee"/><circle cx="16" cy="16.5" r="4.2" fill="#e58aa0"/><circle cx="7" cy="18.5" r="2.3" fill="#8fd39a"/></svg>' }] });   // (autocolor has no options: its slider for the smallest region colored went when the GPU took over the fill, user 2026-12-23: "remove slider"; its colors are the gradient in use)
 // the gradient they stay within is picked on the color panel (one for both)
-const gradTray = cgsUI.gradientTray({ el: '#gradtray', value: S.agn, onPick: name => { S.agn = S.ngn = S.aun = name; KFG = null; commit(); gradStrip(); } });   // a pick changes the texture and autocolor at once, drop pressed or not (user 2026-12-23)
+// A gradient pressed in the tray is the gradient selected (user 2026-12-23: "clicking on a gradient selects it - so should
+// update the preview"): lit, and shown in the preview above the tray. With the radius on a gradient key it goes into that
+// key; with no gradient keys in play it is the texture's and autocolor's at once, as before; otherwise (keys in play,
+// radius between them) it is only selected, for the next key made.
+const gradTray = cgsUI.gradientTray({ el: '#gradtray', value: S.pg, onPick: name => { S.pg = name; const f = kfAt('g');
+  if (f) { f.v = name; kfApply('g'); kfRows(); } else if (!(S.adv && S.kf.g.length)) { S.agn = S.ngn = S.aun = name; KFG = null; }
+  commit(); gradStrip(); } });
 function syncWeb() { for (const k of ['wf', 'wn', 'auto']) webSw.set(k, !!S[k]);
-  webCtl.wo.set(S.wo); webCtl.wd.set('wda', S.wda); webCtl.wd.set('wdw', S.wdw); webCtl.ns.set(logT(S.ns, NSMIN, NSMAX) * -1 + 1); webCtl.nh.set(S.nh); webCtl.np.set(logT(S.np, NPMIN, NPMAX)); webCtl.nt.set('nt', S.nt); webCtl.nt.set('ng', S.ng); webCtl.am.set(logT(S.autoMin, AMIN, AMAX)); webCtl.ag.set('ag', S.ag); gradTray.ready.then(() => { gradTray.set(S.agn); trayShow(); }); }
+  webCtl.wo.set(S.wo); webCtl.wd.set('wda', S.wda); webCtl.wd.set('wdw', S.wdw); webCtl.ns.set(logT(S.ns, NSMIN, NSMAX) * -1 + 1); webCtl.nh.set(S.nh); webCtl.np.set(logT(S.np, NPMIN, NPMAX)); webCtl.nt.set('nt', S.nt); webCtl.nt.set('ng', S.ng); gradTray.ready.then(() => trayShow()); }
 syncWeb();
 
 // ---- color (view panel): the next color (picker; setting it sets the family), and clear all ----
 const cpick = cgsUI.colorPicker({ el: '#cpick', color: S.next, opacity: false, onInput: c => { S.fam = { ...c }; colorToKey(c); remember(); } });
 $('cpick').addEventListener('pointerdown', () => addEventListener('pointerup', () => commit(), { once: true }));
 $('cpick').dataset.tip = 'The next click\'s color (each click then draws a new one near it)';
-function syncColor() { cpick.set(S.next); }
-$('clearall').onclick = () => { S.regions = []; S.tc = null; S.bg = null; S.ec = null; S.kf = { g: [], w: [], c: [] }; KFG = null; syncControls(); commit(); $('clearall').blur(); };
+const colMode = cgsUI.choices({ el: '#colmode', value: S.cm, cols: 4, onPick: m => { S.cm = m; colShow(); remember(); }, items: [
+  { key: 'solid', name: 'Solid color', icon: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7.500" fill="currentColor" fill-opacity=".45"/></svg>' },
+  { key: 'grad', name: 'Gradients', icon: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><defs><linearGradient id="ob-gr3"><stop offset="0" stop-color="#3b2f8f"/><stop offset=".5" stop-color="#e0623a"/><stop offset="1" stop-color="#f6e27a"/></linearGradient></defs><rect x="3" y="7" width="18" height="10" rx="2" fill="url(#ob-gr3)"/></svg>' }] });
+function colShow() { $('colsolid').hidden = S.cm !== 'solid'; $('colgrad').hidden = S.cm !== 'grad'; }
+function syncColor() { cpick.set(S.next); colMode.set(S.cm); colShow(); }
+// (and the fills: autocolor and the texture are switched off, so the disk is back to the bare web; user 2026-12-23, of a
+// state with only autocolor on: "how do i clear the colors ... trashcan should do the trick")
+$('clearall').onclick = () => { S.regions = []; S.tc = null; S.bg = null; S.ec = null; S.kf = { g: [], w: [], c: [] }; KFG = null; S.auto = false; S.wn = false; syncWeb(); syncControls(); commit(); $('clearall').blur(); };
 
 // ---- animate ----
 const gos = [...document.querySelectorAll('.ob-go')];
 function buttons() {
-  for (const b of gos) { b.innerHTML = cgsUI.icons[playing ? 'stop' : 'go']; b.dataset.tip = playing ? 'Stop (Space)' : 'Animate the radius (Space)'; b.classList.toggle('on', playing); }
+  $('undo').disabled = undo.length < 2; $('redo').disabled = !redo.length;
+  // the play icon points the way the radius will go: right to grow, left to shrink (user 2026-12-23: "double clicking on
+  // play reverses play icon and direction; icon and direction always match")
+  for (const b of gos) { b.innerHTML = cgsUI.icons[playing ? 'stop' : 'go']; const g = b.querySelector('svg'); if (g && !playing) g.style.transform = pdir < 0 ? 'scaleX(-1)' : '';
+    b.dataset.tip = playing ? `Stop (Space); ${pdir > 0 ? 'growing' : 'shrinking'}` : `Animate the radius, ${pdir > 0 ? 'growing' : 'shrinking'} (Space; double click: the other way)`; b.classList.toggle('on', playing); }
 }
 const toggleGo = () => { if (playing) stopPlay(); else { playing = true; holdUntil = 0; if (S.r > keyHi() || S.r < keyLo()) S.r = keyLo(); if (S.r >= keyHi()) pdir = -1; if (S.r <= keyLo()) pdir = 1; buttons(); } };
-for (const b of gos) b.onclick = () => { toggleGo(); b.blur(); };
-// reverse: turns the animation round where it is (or sets which way it starts)
-const revIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6v12M21.5 6v12"/><path d="M5.5 12h13M9 8.5L5.5 12 9 15.5M15 8.5l3.5 3.5-3.5 3.5"/></svg>';
-const revs = [...document.querySelectorAll('.ob-rev')];
-const revTip = () => { for (const b of revs) b.dataset.tip = `Reverse the animation (now ${pdir > 0 ? 'growing' : 'shrinking'})`; };
-for (const b of revs) { b.innerHTML = revIcon; b.onclick = () => { pdir = -pdir; holdUntil = 0; revTip(); b.blur(); }; b.addEventListener('pointerenter', revTip); }
+// A second press within 0.35 s is a double click: it undoes the first press's start or stop and turns the direction round
+// (the reverse button is gone; user 2026-12-23: "Remove direction button"). Counted here, not by the browser's dblclick,
+// which does not come when the button's icon is redrawn between the presses.
+let goAt = 0;
+for (const b of gos) b.onclick = () => { const now = performance.now(), dbl = now - goAt < 350; goAt = dbl ? 0 : now; toggleGo(); if (dbl) { pdir = -pdir; holdUntil = 0; buttons(); } b.blur(); };
 addEventListener('keydown', e => { if (e.code === 'Space' && (e.target === document.body || e.target === rIn)) { e.preventDefault(); toggleGo(); } });
 
 // ---- recording: the animation from the start key to the stop key, once, at the set speed and holding 0.9 s at each stop
@@ -1463,6 +1540,15 @@ const flat = () => { const dpr = devicePixelRatio || 1, v0 = { ...view }, moved 
 const pngBlob = () => new Promise(res => flat().toBlob(async b => res(new Blob([cgsUI.pngWithState(await b.arrayBuffer(), SLUG + '-state', JSON.stringify(snap()))], { type: 'image/png' })), 'image/png'));
 const tray = cgsUI.savedTray({ el: '#saved', key: SLUG + '-saved', apply: s => { stopPlay(); applyState(s); commit(); }, noun: 'setup' });
 // the picture is always a PNG, which loses nothing and carries the state (user 2026-12-23: "make image always lossless, no option")
+// The file palette as the Dimer app's (user 2026-12-23: "make a save ui save palette (see the dimer app) all of the state is
+// saved"): save, load, undo, redo, then the video's buttons; the saved setups under them. A saved picture carries the whole
+// state and reopens as that setup.
+$('load').onclick = () => { $('load').blur(); $('file').click(); };
+$('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const st = cgsUI.stateFromPng(await f.arrayBuffer(), SLUG + '-state');
+  if (!st) return cgsUI.toast('No Outer Billiards setup in that picture'); stopPlay(); applyState(st); commit(); cgsUI.toast('Loaded ' + f.name); };
+$('undo').onclick = () => { $('undo').blur(); if (undo.length < 2 || rec) return; stopPlay(); redo.push(undo.pop()); applyState(JSON.parse(undo.at(-1))); };
+$('redo').onclick = () => { $('redo').blur(); if (!redo.length || rec) return; stopPlay(); const st = redo.pop(); undo.push(st); applyState(JSON.parse(st)); };
 $('save').onclick = async () => { $('save').blur(); tray.add({ ...snap(), saved: new Date().toISOString() }, thumb());
   if (await cgsUI.saveFile({ slug: SLUG, name: 'outer-billiards.png', types: [{ description: 'PNG image', accept: { 'image/png': ['.png'] } }], blob: pngBlob })) cgsUI.toast('Saved'); };
 

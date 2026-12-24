@@ -119,6 +119,42 @@ per-pixel pass (`tex`). It also reads the cone for a turned region when it can t
 over the region's). It has no cylinder: small or far copies of a strip, and strips whose carrying matrices are too large
 for single precision (entries over 3000), keep the older picture, which has seams.
 
+## Solid color by orbit (autocolor), on the same pass
+
+Added 2026-12-23 (user: "for small regions and solid color option is there a way to go to gpu to fill in those in (as w
+noise)"; "the colors should come from the selected or keyed gradient ... Make the tracking consistent").
+
+Autocolor gives every region one flat color, the same for all the regions of an orbit. It used to be a separate thing:
+the CPU found the regions at least so many pixels wide, colored them by a hash of its own, and filled them as polygons;
+smaller regions were left blank. It is now the texture's own two passes with the noise switched off (`uFlat`), so every
+pixel that the texture would fill is filled, however small its region.
+
+**The color of an orbit.** An orbit is known by its word w = w_1 ... w_n, the vertices its region is turned about until
+it is back. From the word, the steps d_i = w_{i+1} - w_i (mod k), read round the word as a cycle, and
+
+    key(w) = mix( Σ_i mix(100 d_i + 10 d_{i+1} + d_{i+2} + 1)  xor  n · 2654435769 )      (32-bit, mix a fixed scrambler)
+
+The sum runs over the whole cycle, so the key does not depend on where in the orbit one starts; and it uses only the
+steps between vertices, so orbits that are turns of one another about the table's middle get the same key. The orbit's
+color is the gradient in use read at the place (key mod 2^16) / 2^16, a number from 0 to 1 along the gradient. The
+gradient in use is the one the gradient keys give at this radius, or with no keys the one selected.
+
+**Two ways to the same key.** A whole region (4 px and up) has its word found on the CPU in double precision, and the
+key computed there (`orbitHash`). A pixel in no whole region follows its own orbit in the shader, reads the word as it
+goes, finds the period (the first time the last 40 vertices recur, checked again at the next round), and forms the same
+sum (`tex`). Since both compute the same function of the same word, a small copy of an orbit left to the shader has the
+color of the large copies. That is the whole of the "tracking": nothing is carried from one radius to the next. As the
+radius moves, a region keeps its word until the web changes there, so it keeps its key and its color; checked on the
+pentagon, radius 0.50, 0.51, 0.52: the same region, the same color to the last bit.
+
+**Where the shader cannot read a word** (the orbit runs off to infinity, or is too long to follow at this depth, or loses
+single precision on the way) the pixel gets one fixed key, so all such dust has one color of the gradient, not a color
+per orbit. This is the price of filling the tiny regions on the GPU.
+
+**What is filled.** On three tables (pentagon r = 0.5, square r = 0.19, heptagon r = 0.4) under 0.05% of the disk's
+pixels outside the table were left unfilled. Small regions are darkened as they are under the noise (by the region's
+inradius), so the fine web reads as darker.
+
 ## What is approximate, and what is left
 
 - **Flat for hyperbolic.** The cone is the quotient of a flat disk; the region is hyperbolic. Poincaré coordinates about
