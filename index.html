@@ -1492,6 +1492,10 @@ function frameTo(x, side, dpr) { const R = FRAME * D0 * dpr, X = mx0 * dpr - R, 
 let rec = null;                                       // { stop, i, n } while recording
 const FPS = 30, BLUR = 3, recIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor"/><circle cx="12" cy="12" r="4.5" fill="currentColor"/></svg>';
 const tick = () => new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = () => res(); ch.port2.postMessage(0); });   // not throttled in a hidden tab
+// The radius moves at the set speed throughout (user 2026-12-24: "do not step by log r ... remove that"; a slowing where
+// the picture changes fast was tried and taken out). PACE: a frame's change of the picture (mean over pixels, of 255) past
+// which it gets more blur pictures (see renderVideo); PACE_SLOW only bounds the measuring step in paceProfile
+const PACE = 2.5, PACE_SLOW = 8, PACE_PX = 128, BLUR_MAX = 12;
 function recRadii() {
   const lo = keyLo(), hi = keyHi(), dr = S.speed / FPS, hold = Math.round(.9 * FPS), out = [];
   const inner = stops.filter(s => s.r > lo + 1e-9 && s.r < hi - 1e-9).map(s => s.r);
@@ -1507,6 +1511,42 @@ function recRadii() {
 // the end fading in over the last second of movement and held a second. Drawn as the app's own title is: top left, white,
 // the kit's font and weight, sized to the frame as the title is to a window.
 const TITLE_HOLD = 30, TITLE_FADE = 30;
+// The pass before the film, to set each frame's blur: every fourth frame's step at the set speed, the picture (small, grey) before and after it
+// compared, the mean change of a pixel (of 255) per unit of radius; where that step changes it more than PACE it is
+// measured again over a step that would change it by PACE (a big change is undercounted: two quite different pictures
+// differ by only so much). Regions are left out (not carried, they hardly change the measure); the radius is put back after.
+// Returns rate(r), the larger of the two samples about r.
+async function paceProfile(lo, hi, dpr) {
+  const dr = S.speed / FPS, pc = document.createElement('canvas'); pc.width = pc.height = PACE_PX;
+  const px = pc.getContext('2d', { willReadFrequently: true }), r0 = S.r, regs = S.regions, rs = [], cs = [];
+  const look = r => { moveRadius(r); draw(true); px.globalAlpha = 1; px.fillStyle = BG(); px.fillRect(0, 0, PACE_PX, PACE_PX); frameTo(px, PACE_PX, dpr);
+    const d = px.getImageData(0, 0, PACE_PX, PACE_PX).data, g = new Float32Array(PACE_PX * PACE_PX);
+    for (let i = 0; i < g.length; i++) g[i] = .299 * d[4 * i] + .587 * d[4 * i + 1] + .114 * d[4 * i + 2];
+    return g; };
+  const diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
+  S.regions = [];
+  try {
+    const n = Math.max(1, Math.ceil((hi - lo) / (4 * dr))); rec.n = n;
+    for (let k = 0; k <= n && !rec.stop; k++) {
+      const r = Math.min(lo + k * 4 * dr, hi), e = Math.min(dr, hi - r) || -Math.min(dr, r - lo); if (!e) break;
+      view.x = 0; view.y = 0; view.z = 1;
+      const a = look(r), d = diff(a, look(r + e)); let c = d / Math.abs(e);
+      if (d > PACE) { const e2 = e * Math.max(1 / PACE_SLOW / 2, PACE / d); c = Math.max(c, diff(a, look(r + e2)) / Math.abs(e2)); }
+      rs.push(r); cs.push(c); rec.i = k; if (k % 5 === 0) recButton();
+      await tick();
+    }
+  } finally { S.regions = regs; S.r = r0; dirty = true; }
+  return r => { if (!rs.length) return 0; let j = 0; while (j < rs.length - 1 && rs[j + 1] <= r) j++; return Math.max(cs[j], cs[Math.min(j + 1, cs.length - 1)]); };
+}
+// The H.264 level in the file (user 2026-12-24, item 3 of the choppy video): the encoder writes 4.1 whatever was asked,
+// whose limit for High is 62.5 Mbit/s, which a 60 Mbit/s film's peaks pass; a player that believes it may stall. At over
+// 20 Mbit/s it is marked 5.1, in the avcC record and in the SPS within it (bytes 3 and 11), and in the codec string.
+function markLevel(meta, bitrate) {
+  const dc = meta && meta.decoderConfig; if (!dc || !dc.description || bitrate <= 20e6) return meta;
+  const b = new Uint8Array(dc.description instanceof ArrayBuffer ? dc.description.slice(0) : dc.description.buffer.slice(dc.description.byteOffset, dc.description.byteOffset + dc.description.byteLength));
+  if (b[0] === 1 && b.length > 11 && (b[8] & 31) === 7 && b[3] < 51) { b[3] = 51; b[11] = 51; }
+  return { ...meta, decoderConfig: { ...dc, codec: dc.codec.replace(/^(avc1\.....)../, '$133'), description: b } };
+}
 function titleTo(x, side, i, n) { const up = v => Math.max(0, Math.min(1, v));
   const a = Math.max(1 - up((i - TITLE_HOLD) / TITLE_FADE), up((i - (n - 1 - TITLE_HOLD - TITLE_FADE)) / TITLE_FADE)); if (a <= 0) return;
   const px = Math.max(18, side * .044), m = side * .026; x.save(); x.globalAlpha = .92 * a; x.fillStyle = '#fff'; x.textBaseline = 'top';
@@ -1514,14 +1554,17 @@ function titleTo(x, side, i, n) { const up = v => Math.max(0, Math.min(1, v));
   x.fillText(titleEl.textContent, m, m); x.restore(); }
 async function renderVideo(bitrate = 8e6) {
   const v0 = { ...view }; view.x = 0; view.y = 0; view.z = 1;   // the whole disk, mid-frame, however the view is zoomed or moved (user 2026-12-23: "in video save, be sure to center the disk")
-  const rs = recRadii(), r0 = S.r, dpr = devicePixelRatio || 1, regs0 = S.regions.map(g => ({ ...g }));   // the film moves the points and drops regions; put back after
-  rec = { stop: false, i: 0, n: rs.length, hi: S.hi && !!gl, clock: 0 }; recButton();
+  const r0 = S.r, dpr = devicePixelRatio || 1, regs0 = S.regions.map(g => ({ ...g }));   // the film moves the points and drops regions; put back after
+  rec = { stop: false, i: 0, n: 1, hi: S.hi && !!gl, clock: 0 }; recButton();
   try {
     draw(true);                                       // sets the disk's place on screen
+    const rate = await paceProfile(keyLo(), keyHi(), dpr), rs = recRadii();
+    if (rec.stop) throw new Error('recording cancelled');
+    rec.i = 0; rec.n = rs.length; recButton();
     const side = Math.min(1080, 2 * Math.floor(FRAME * D0 * dpr)), rc = document.createElement('canvas'); rc.width = rc.height = side;
     const rx = rc.getContext('2d');
     const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: side, height: side, frameRate: FPS }, fastStart: 'in-memory' });
-    let err = null; const enc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: e => { err = e; } });
+    let err = null; const enc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, markLevel(m, bitrate)), error: e => { err = e; } });
     const cfg = { codec: 'avc1.640034', width: side, height: side, bitrate, framerate: FPS };
     if (!(await VideoEncoder.isConfigSupported(cfg)).supported) cfg.codec = 'avc1.4d0034';
     enc.configure(cfg);
@@ -1529,7 +1572,9 @@ async function renderVideo(bitrate = 8e6) {
       // Each frame is the mean of BLUR pictures, at radii spread over the step from the last frame to this one (user
       // 2026-12-23, of colors flashing in a saved video: "see about getting things to be smoother"). Near the rim the web's
       // fine structure changes abruptly with the radius, whole bands there one frame and gone the next: averaged, they fade.
-      const rp = i ? rs[i - 1] : rs[0], nb = rs[i] === rp ? 1 : BLUR;
+      // (user 2026-12-24) where a frame's step still changes the picture more than PACE (pacing slows down only so far),
+      // more pictures, in step with the change, up to BLUR_MAX
+      const rp = i ? rs[i - 1] : rs[0], ch = rate((rp + rs[i]) / 2) * Math.abs(rs[i] - rp), nb = rs[i] === rp ? 1 : Math.min(BLUR_MAX, Math.max(BLUR, Math.ceil(BLUR * ch / PACE)));
       rx.fillStyle = BG(); rx.fillRect(0, 0, side, side);
       view.x = 0; view.y = 0; view.z = 1;              // every frame: the whole disk, whatever has happened to the view meanwhile
       for (let j = 1; j <= nb && !rec.stop; j++) { const tj = performance.now(); rec.clock = (i - 1 + j / nb) / FPS; moveRadius(rp + (rs[i] - rp) * j / nb); if (rec.hi) await hiresWeb(); draw(true);
