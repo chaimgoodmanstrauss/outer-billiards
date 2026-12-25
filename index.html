@@ -247,7 +247,7 @@ vec3 shade(vec2 c, uint hs, float m) {
 // the same, the noise read at a point of space (a region on a cylinder: see FRAG2, strips)
 vec3 shadeP(vec3 P, uint hs) { if (uFlat > .5) return tint(hs, 0., 0.); P *= 10. * uScale; float sz = 3.7 * float(hs & 1023u);
   return tint(hs, 1.4 * fbm4(vec4(P, sz + uTime)), 1.4 * fbm4(vec4(P.yx + 17., P.z, sz + 40. + uTime))); }`;
-const SPREAD = 7864;   // .12 of the gradient: by eye
+const SPREAD = 16384;  // .25 of the gradient (user 2026-12-24: turns of one orbit "more widely ... not around the whole gradient, just more to be visible, yet harmonious"; it was .12)
 const TINT = `
 vec3 tint(uint hs, float a1, float a2) {
   float h0 = float(hs & 65535u) / 65536., h1 = float((hs >> 16) & 255u) / 255., h2 = float((hs >> 24) & 255u) / 255., h3 = float(mixu(hs) & 255u) / 255.;
@@ -585,14 +585,16 @@ function noisePass(d) { noiseOK = false; if (!FILL() || !webArgs) return; const 
   // black specks, in the square at r = 0.48727, user 2026-12-23, "weird errors here")
   if (!glFloat || gk !== geomKey) { geomKey = gk; geomN++; gl.uniform1i(glU.uCells, cells ? 1 : 0); gl.uniform1i(glU.uID, 2); gl.uniform1i(glU.uCell, 3); gl.uniform1i(glU.uAtStop, stops.some(st => Math.abs(st.r - S.r) < 1e-9) ? 1 : 0);
     gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, glFB); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
-    webRows(w, h, q, H, d, 0, h, 1); }
+    inBands(h, (y, n) => webRows(w, h, q, H, d, y, n, 1)); }
   gl.viewport(0, 0, w, h); gl.scissor(0, 0, w, h);
   gl.bindFramebuffer(gl.FRAMEBUFFER, glFB2); gl.useProgram(glP2);
   for (let i = 0; i < 2; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, glT[i]); }
   gl.uniform1i(glU2.uCells, cells ? 1 : 0); gl.uniform1i(glU2.uID, 2); gl.uniform1i(glU2.uCell, 3);
   gl.uniform1i(glU2.uModel2, S.model === 'klein' ? 1 : 0); gl.uniform2f(glU2.uCenter2, cx0 * q, (H - cy0) * q); gl.uniform1f(glU2.uD2, D * q);
-  gl.uniform1i(glU2.uA, 0); gl.uniform1i(glU2.uB, 1); gl.uniform1f(glU2.uPx, q); gl.uniform1i(glU2.uDirect, glFloat ? 0 : 1); shadeU(glU2); gl.drawArrays(gl.TRIANGLES, 0, 3);
-  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, noisePx);
+  gl.uniform1i(glU2.uA, 0); gl.uniform1i(glU2.uB, 1); gl.uniform1f(glU2.uPx, q); gl.uniform1i(glU2.uDirect, glFloat ? 0 : 1); shadeU(glU2); gl.enable(gl.SCISSOR_TEST);
+  inBands(h, (y, n) => { gl.scissor(0, y, w, n); gl.drawArrays(gl.TRIANGLES, 0, 3); }); gl.scissor(0, 0, w, h);
+  if (rec) for (let y = 0; y < h; y += 64) gl.readPixels(0, y, w, Math.min(64, h - y), gl.RGBA, gl.UNSIGNED_BYTE, noisePx, 4 * w * y);   // (a video's: in bands too)
+  else gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, noisePx);
   for (let i = 0; i < 4; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE0); gl.useProgram(glP);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   if (noiseCv.width !== w || noiseCv.height !== h) { noiseCv.width = w; noiseCv.height = h; }
@@ -601,10 +603,25 @@ function noisePass(d) { noiseOK = false; if (!FILL() || !webArgs) return; const 
 const keepWeb = () => { const { w, h } = webArgs; if (webKept.width !== w || webKept.height !== h) { webKept.width = w; webKept.height = h; }
   const c = webKept.getContext('2d'); c.clearRect(0, 0, w, h); c.drawImage(glc, 0, 0); };
 const px1 = new Uint8Array(4), glWait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1);   // until the GPU is done
+// While a video is made, the GPU's work in bands (user 2026-12-24: "a single render hangs up the pacing of every open
+// browser window in chrome ... do the GPU bands"): every Chrome window draws through the one GPU process, and a pass over
+// the whole picture held it for up to some hundreds of ms, nothing else drawn meanwhile. So each pass goes a band of rows at
+// a time, waited out (gl.finish) before the next, the bands sized to take about BAND_MS; between them the other windows draw.
+// Outside a video, the whole picture at once, as before (a band's wait would slow the animation).
+const BAND_MS = 8; let bandN = 32, fineMs = 0;
+// (gl.finish alone did not hold the next band back: a pixel read, of the type the bound framebuffer allows, does)
+const bandPx = { 5121: new Uint8Array(4), 5126: new Float32Array(4), 5125: new Uint32Array(4), 5124: new Int32Array(4) };
+function bandWait() { const ty = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE), fm = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT), b = bandPx[ty];
+  if (b && fm === gl.RGBA) gl.readPixels(0, 0, 1, 1, fm, ty, b); else gl.finish(); }
+function inBands(h, row) {
+  if (!rec) return row(0, h);
+  for (let y = 0; y < h;) { const n = Math.min(bandN, h - y), t = performance.now(); row(y, n); bandWait(); y += n;
+    bandN = Math.max(2, Math.min(h, Math.round(bandN * Math.max(.25, Math.min(2, BAND_MS / Math.max(.5, performance.now() - t)))))); }
+}
 // the next strip at depth d; true when that was the last one
 function fineStrip(d, ms) {
   const { w, h, q, H } = webArgs, t = performance.now(), n = Math.min(fineRows, h - fineY);
-  webRows(w, h, q, H, d, fineY, n); glWait(); fineY += n;
+  webRows(w, h, q, H, d, fineY, n); glWait(); fineY += n; fineMs = performance.now() - t;
   fineRows = Math.max(2, Math.min(h, Math.round(fineRows * Math.max(.25, Math.min(2, ms / Math.max(.5, performance.now() - t))))));
   if (fineY < h) return false;
   fineY = 0; webDepth = d; deep = { gen, d }; return true;
@@ -614,7 +631,7 @@ function gpuWeb(w, h, q, H, film) {
   const key = webKey(w, h, q);
   if (key !== glKey) { glKey = key; webArgs = { w, h, q, H };
     if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
-    webDepth = depth(); noisePass(webDepth); webRows(w, h, q, H, webDepth, 0, h); webSrc = glc; fineY = 0; stillAt = performance.now(); return; }
+    webDepth = depth(); noisePass(webDepth); inBands(h, (y, n) => webRows(w, h, q, H, webDepth, y, n)); webSrc = glc; fineY = 0; stillAt = performance.now(); return; }
   if (S.wn && S.nt && !film && performance.now() >= noiseNext) noisePass(depth());   // the texture, moving in time
   else if (FILL() && TX.ver !== TX.drawn && !(film && rec && rec.hi)) noisePass(depth());   // more whole regions found since
   if (S.wn && S.nt && film && rec && !rec.hi) noisePass(webDepth);   // and in every frame of a video, the holds too (a high res frame's is made in hiresWeb)
@@ -628,7 +645,7 @@ async function hiresWeb() {
   if (dirty) { setupTable(); dirty = false; }
   if (glKey === 'lost' || !webArgs) return;
   glKey = webKey(webArgs.w, webArgs.h, webArgs.q); noisePass(400); webSrc = glc; fineY = 0;
-  while (!rec.stop && glKey !== 'lost' && !fineStrip(HIRES, 80)) await tick();
+  while (!rec.stop && glKey !== 'lost' && !fineStrip(HIRES, BAND_MS)) await rest(fineMs);   // (bands of BAND_MS, each followed by as long a rest: see rest; it was 80 ms bands back to back)
 }
 function webRows(w, h, q, H, steps, y, n, mode = 0) {
   const V = G.V, C = new Float32Array(30), L = new Float32Array(30);
@@ -1144,10 +1161,16 @@ const KFI = { g: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin
   c: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l7.600 5.500-2.900 9h-9.400l-2.900-9z" fill="currentColor" fill-opacity=".35"/></svg>' };
 const KFN = { g: "the regions' gradient", w: "the web's color", c: "the center polygon's color" };
 let kfBody = null, kfSelT = 'g', kfDrag = null, kfLast = null, kfBusy = 0;   // kfBusy: when a key was last pressed or let go (a click just after is its own, not one for the line under it)
-const kfLeft = r => (r - RMIN) / (RMAX() - RMIN) * 100 + '%';
+// The rows' lines zoom together (user 2026-12-24: "put the key frame timeline on a zoom (wheel) to be able to put in tighter
+// marks"): the wheel over a line zooms about the pointer, down to a 200th of the whole radius; a sideways swipe (or Shift and
+// the wheel) moves along. kfV: the stretch of radius the lines show (not saved); keys and the radius outside it are not drawn
+let kfV = null;
+const kfLo = () => kfV ? kfV.lo : RMIN, kfHi = () => kfV ? kfV.hi : RMAX();
+const kfLeft = r => (r - kfLo()) / (kfHi() - kfLo()) * 100 + '%';
+const kfIn = r => r >= kfLo() - 1e-12 && r <= kfHi() + 1e-12;
 function kfRows() { if (!kfBody) return; kfSw.set('adv', S.adv);
   for (const row of kfBody.querySelectorAll('.ob-kfrow')) { const t = row.dataset.t;
-    row.querySelector('.ob-kftrack').innerHTML = '<i></i><u></u>' + S.kf[t].filter(f => f.r >= RMIN && f.r <= RMAX()).map(f => { const st = t === 'g' ? kfStops(f.v) : null;
+    row.querySelector('.ob-kftrack').innerHTML = '<i></i><u></u>' + S.kf[t].filter(f => f.r >= RMIN && f.r <= RMAX() && kfIn(f.r)).map(f => { const st = t === 'g' ? kfStops(f.v) : null;
       const bg = t === 'g' ? `linear-gradient(135deg,${st[2]},${st[14]})` : f.v ? css({ ...f.v, a: 1 }) : `rgb(${DEF[t]})`;
       return `<b data-r="${f.r}" style="left:${kfLeft(f.r)};background:${bg}"></b>`; }).join(''); }
   kfButton(); }
@@ -1155,7 +1178,7 @@ function kfButton() { if (!kfBody) return;
   // on a gradient key (not while the animation runs): its gradient is the one selected, lit in the tray and shown in the preview
   { const f = kfAt('g'); if (f && !rec && !playing && typeof f.v === 'string' && S.pg !== f.v) { S.pg = f.v; trayShow(); } }
   for (const row of kfBody.querySelectorAll('.ob-kfrow')) { const t = row.dataset.t, f = kfAt(t), ic = row.querySelector('.ob-kficon');
-    row.querySelector('.ob-kftrack i').style.left = kfLeft(Math.max(RMIN, Math.min(RMAX(), S.r)));
+    { const i = row.querySelector('.ob-kftrack i'), r = Math.max(RMIN, Math.min(RMAX(), S.r)); i.style.left = kfLeft(r); i.style.display = kfIn(r) ? '' : 'none'; }
     ic.classList.toggle('on', !!f); ic.classList.toggle('has', S.kf[t].length > 0); ic.dataset.tip = S.kf[t].length ? 'Remove all the keys of ' + KFN[t] : KFN[t][0].toUpperCase() + KFN[t].slice(1) + ': press on its line to put a key there'; ic.setAttribute('aria-label', ic.dataset.tip);
     for (const m of row.querySelectorAll('b')) m.classList.toggle('on', !!f && Math.abs(+m.dataset.r - f.r) < KFTOL); } }
 const kfSw = cgsUI.switches({ el: '#kfsw', onToggle: (k, on) => { S.adv = on; kfApply(); kfRows(); trayShow(); commit(); }, items: [
@@ -1173,7 +1196,7 @@ const kfSw = cgsUI.switches({ el: '#kfsw', onToggle: (k, on) => { S.adv = on; kf
       // there, the radius with it (user 2026-12-23: "adding a key frame is not a green plus button (and needs to work) The
       // hover is a key symbol trying to get placed"; before, a double click put it, under a copy cursor). It holds the
       // gradient selected (its row) or the current color (the web's row, the center's). A double click on a key removes it.
-      const spot = (tr, x) => { const bx = tr.getBoundingClientRect(), lo = RMIN, hi = RMAX(); let r = lo + (x - bx.left) / bx.width * (hi - lo);
+      const spot = (tr, x) => { const bx = tr.getBoundingClientRect(), lo = kfLo(), hi = kfHi(); let r = lo + (x - bx.left) / bx.width * (hi - lo);
         for (const st of stops) if (Math.abs(st.r - r) < 6 * (hi - lo) / bx.width) r = st.r; return Math.max(lo, Math.min(hi, r)); };
       const ghost = e => { for (const u of body.querySelectorAll('.ob-kftrack u')) u.style.display = 'none';
         if (!e || rec || kfDrag || e.pointerType === 'touch') return; const tr = e.target.closest('.ob-kftrack'); if (!tr || e.target.closest('b')) return;
@@ -1198,12 +1221,21 @@ const kfSw = cgsUI.switches({ el: '#kfsw', onToggle: (k, on) => { S.adv = on; kf
         moveRadius(f.r); kfApply();                    // (kfApply: also when the radius was on it already)
         rIn.value = S.r; readout(); });
       body.addEventListener('pointermove', e => { const d = kfDrag; if (!d) return; if (!d.moved && Math.abs(e.clientX - d.x) < 3) return; d.moved = true;
-        const bx = d.b.parentElement.getBoundingClientRect(), lo = RMIN, hi = RMAX(); let r = lo + (e.clientX - bx.left) / bx.width * (hi - lo);
+        const bx = d.b.parentElement.getBoundingClientRect(), lo = kfLo(), hi = kfHi(); let r = lo + (e.clientX - bx.left) / bx.width * (hi - lo);
         for (const st of stops) if (Math.abs(st.r - r) < 6 * (hi - lo) / bx.width) r = st.r;
         r = Math.max(lo, Math.min(hi, r)); if (S.kf[d.t].some(g => g !== d.f && Math.abs(g.r - r) < 2 * KFTOL)) return;   // not onto another key of its line
         d.f.r = r; S.kf[d.t].sort((a, b) => a.r - b.r); d.b.dataset.r = r; d.b.style.left = kfLeft(r);
         moveRadius(r); kfApply(); rIn.value = S.r; readout(); });
       const drop = () => { if (!kfDrag) return; kfDrag = null; kfBusy = performance.now(); kfRows(); commit(); };
+      body.addEventListener('wheel', e => { const tr = e.target.closest('.ob-kftrack'); if (!tr) return; e.preventDefault();
+        const bx = tr.getBoundingClientRect(), A = RMIN, Z = RMAX(), lo = kfLo(), hi = kfHi(), w = hi - lo;
+        const side = e.shiftKey ? e.deltaY || e.deltaX : Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : 0;
+        let a, b;
+        if (side) { const d = side / bx.width * w; a = lo + d; b = hi + d; }
+        else { const k = Math.exp(e.deltaY * (e.deltaMode ? 30 : 1) * .002), nw = Math.max((Z - A) / 200, Math.min(Z - A, w * k)), at = lo + (e.clientX - bx.left) / bx.width * w;
+          a = at - (at - lo) * nw / w; b = a + nw; }
+        if (a < A) { b += A - a; a = A; } if (b > Z) { a -= b - Z; b = Z; } a = Math.max(A, a);
+        kfV = b - a >= (Z - A) * .999 ? null : { lo: a, hi: b }; kfRows(); ghost(e); }, { passive: false });
       body.addEventListener('pointerup', drop); body.addEventListener('pointercancel', drop); } }] });
 addEventListener('keydown', e => { if (e.key !== 'Delete' && e.key !== 'Backspace') return; const tg = e.target;
   if (rec || (tg !== document.body && tg !== rIn && !(tg instanceof HTMLButtonElement)) || tg.isContentEditable) return;
@@ -1226,6 +1258,7 @@ const snapR = (r, px) => { let b = r, d = 6 / px; for (const s of stops.concat(S
 const rIn = $('radius'), ticks = $('ticks');
 function syncControls() {
   stops = stopsFor(S.k);
+  if (kfV && kfV.hi > RMAX()) kfV = null;           // another k: the zoomed stretch may be past its largest radius
   ticks.innerHTML = stops.map(s => `<i style="left:${(s.r - RMIN) / (RMAX() - RMIN) * 100}%"></i>`).join('');
   kfRows();
   rIn.max = RMAX(); rIn.value = S.r; placeKeys();
@@ -1479,7 +1512,7 @@ let animMs = 0, filmMs = 0;
 function recEstimate() { const rs = recRadii(); let pics = 0; rs.forEach((r, i) => { pics += i && r !== rs[i - 1] ? BLUR : 1; });
   let ms = filmMs || animMs * 400 / 150;
   if (!ms) { const t0 = performance.now(); glKey = ''; draw(true); if (gl) gl.finish(); ms = performance.now() - t0; }
-  const s = pics * (ms + 4) * (S.hi && gl ? HIRES / 400 : 1) / 1000;
+  const s = 2 * pics * (ms + 4) * (S.hi && gl ? HIRES / 400 : 1) / 1000;   // 2: the GPU rests as long as it works (see rest)
   return s < 90 ? Math.max(1, Math.round(s)) + ' s' : s < 5400 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1) + ' h'; }
 // A saved picture or video frame: the whole disk, mid-frame, with a margin of .03 of its diameter all round, whatever the
 // window's shape, the zoom or where the view was moved to (user 2026-12-23: "make sure that the entire disk is centered and
@@ -1491,6 +1524,12 @@ function frameTo(x, side, dpr) { const R = FRAME * D0 * dpr, X = mx0 * dpr - R, 
   x.drawImage(cv, sx, sy, ex - sx, ey - sy, (sx - X) * k, (sy - Y) * k, (ex - sx) * k, (ey - sy) * k); }
 let rec = null;                                       // { stop, i, n } while recording
 const FPS = 30, BLUR = 3, recIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor"/><circle cx="12" cy="12" r="4.5" fill="currentColor"/></svg>';
+// And a rest after each picture as long as the picture took (and after each band of a high res web), so that the film has
+// the GPU at most half the time (user 2026-12-24, the same). Timed by a small worker: its timers are not slowed in a hidden
+// tab, as the page's own are (to a second or more), and a video can be made in a tab out of sight
+const restW = (() => { try { return new Worker(URL.createObjectURL(new Blob(['onmessage = e => setTimeout(() => postMessage(0), e.data)'], { type: 'text/javascript' }))); } catch { return null; } })();
+let restQ = Promise.resolve();
+const rest = ms => (restQ = restQ.then(() => new Promise(res => { ms = Math.max(0, Math.min(500, ms)); if (!restW) return setTimeout(res, ms); restW.onmessage = () => res(); restW.postMessage(ms); })));
 const tick = () => new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = () => res(); ch.port2.postMessage(0); });   // not throttled in a hidden tab
 // The radius moves at the set speed throughout (user 2026-12-24: "do not step by log r ... remove that"; a slowing where
 // the picture changes fast was tried and taken out). PACE: a frame's change of the picture (mean over pixels, of 255) past
@@ -1519,10 +1558,10 @@ const TITLE_HOLD = 30, TITLE_FADE = 30;
 async function paceProfile(lo, hi, dpr) {
   const dr = S.speed / FPS, pc = document.createElement('canvas'); pc.width = pc.height = PACE_PX;
   const px = pc.getContext('2d', { willReadFrequently: true }), r0 = S.r, regs = S.regions, rs = [], cs = [];
-  const look = r => { moveRadius(r); draw(true); px.globalAlpha = 1; px.fillStyle = BG(); px.fillRect(0, 0, PACE_PX, PACE_PX); frameTo(px, PACE_PX, dpr);
+  const look = async r => { const t0 = performance.now(); moveRadius(r); draw(true); px.globalAlpha = 1; px.fillStyle = BG(); px.fillRect(0, 0, PACE_PX, PACE_PX); frameTo(px, PACE_PX, dpr);
     const d = px.getImageData(0, 0, PACE_PX, PACE_PX).data, g = new Float32Array(PACE_PX * PACE_PX);
     for (let i = 0; i < g.length; i++) g[i] = .299 * d[4 * i] + .587 * d[4 * i + 1] + .114 * d[4 * i + 2];
-    return g; };
+    await rest(performance.now() - t0); return g; };
   const diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
   S.regions = [];
   try {
@@ -1530,8 +1569,8 @@ async function paceProfile(lo, hi, dpr) {
     for (let k = 0; k <= n && !rec.stop; k++) {
       const r = Math.min(lo + k * 4 * dr, hi), e = Math.min(dr, hi - r) || -Math.min(dr, r - lo); if (!e) break;
       view.x = 0; view.y = 0; view.z = 1;
-      const a = look(r), d = diff(a, look(r + e)); let c = d / Math.abs(e);
-      if (d > PACE) { const e2 = e * Math.max(1 / PACE_SLOW / 2, PACE / d); c = Math.max(c, diff(a, look(r + e2)) / Math.abs(e2)); }
+      const a = await look(r), d = diff(a, await look(r + e)); let c = d / Math.abs(e);
+      if (d > PACE) { const e2 = e * Math.max(1 / PACE_SLOW / 2, PACE / d); c = Math.max(c, diff(a, await look(r + e2)) / Math.abs(e2)); }
       rs.push(r); cs.push(c); rec.i = k; if (k % 5 === 0) recButton();
       await tick();
     }
@@ -1579,7 +1618,8 @@ async function renderVideo(bitrate = 8e6) {
       view.x = 0; view.y = 0; view.z = 1;              // every frame: the whole disk, whatever has happened to the view meanwhile
       for (let j = 1; j <= nb && !rec.stop; j++) { const tj = performance.now(); rec.clock = (i - 1 + j / nb) / FPS; moveRadius(rp + (rs[i] - rp) * j / nb); if (rec.hi) await hiresWeb(); draw(true);
         rx.globalAlpha = 1 / j; frameTo(rx, side, dpr);
-        if (nb > 1 && !rec.hi) { const d = performance.now() - tj; filmMs = filmMs ? filmMs + .1 * (d - filmMs) : d; } }
+        const dj = performance.now() - tj; if (nb > 1 && !rec.hi) filmMs = filmMs ? filmMs + .1 * (dj - filmMs) : dj;
+        if (!rec.hi) await rest(dj); }                 // (a high res picture rests band by band, in hiresWeb)
       rx.globalAlpha = 1; titleTo(rx, side, i, rs.length);   // the disk's own square, found again each frame (the window may be resized meanwhile)
       const fr = new VideoFrame(rc, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
       enc.encode(fr, { keyFrame: i % (FPS * 5) === 0 }); fr.close();
