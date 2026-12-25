@@ -54,6 +54,7 @@
      this radius), then its line of keys, diamonds in their own colors, and a mark where the radius is */
   .ob-kf { padding-top: 6px; }
   .ob-kfrow { display: flex; align-items: center; gap: 6px; height: 28px; }
+  .ob-kflock { display: flex; align-items: center; height: 24px; }   /* the lock between the gradient's row and the center's */
   .ob-kficon { flex: none; width: 26px; height: 26px; padding: 2px; border: 0; border-radius: 6px; background: none; color: var(--cgs-text-muted); cursor: pointer; }
   .ob-kficon svg { display: block; width: 100%; height: 100%; }
   .ob-kficon.on { color: var(--cgs-accent); }
@@ -669,7 +670,7 @@ const DEFAULT = { k: 5, r: .5,                        // earlier than the right-
   model: 'poincare', hi: false, wf: false, wda: true, wdw: true, auto: false, autoMin: 12, wn: true, ns: 1, nh: .3, nt: true, np: 1, ng: true, ag: false, agn: 'SandyTerrain', pg: 'SandyTerrain', cm: 'solid', ngn: 'SandyTerrain', aun: 'SandyTerrain',   // (user 2026-12-23: "default is pentagon with desert gradient and noise on")
     // ns, nh: the texture's scale and range of hues; ag, agn: autocolor within a gradient, and which
     // wf: web lines by depth (deeper ones lighter and thinner, the top darker)
-  speed: .25, from: 0.05, to: 3, pt: [0, -0.8], regions: [], adv: false, kf: { g: [], w: [], c: [] },
+  speed: .25, from: 0.05, to: 3, pt: [0, -0.8], regions: [], adv: false, lk: false, kf: { g: [], w: [], c: [] },
   // a click colors its region (no orbit kept: user 2026-12-18) in the next color, which is drawn at random near the family color (the last
   // one set on the view panel's picker) after each click (user 2026-12-18)
   fam: { h: .58, s: .5, v: .97, a: 1 }, next: { h: .58, s: .5, v: .97, a: 1 } };
@@ -678,7 +679,7 @@ const r3 = x => +x.toFixed(3);
 const snap = () => ({ k: S.k, r: +S.r.toFixed(5), model: S.model, hi: S.hi ? 1 : 0, wf: +S.wf, wda: +S.wda, wdw: +S.wdw, ngn: S.ngn, aun: S.aun, pg: S.pg, cm: S.cm, auto: +S.auto, autoMin: +S.autoMin.toFixed(1), wn: +S.wn, ns: +S.ns.toFixed(3), nh: +S.nh.toFixed(3), nt: +S.nt, np: +S.np.toFixed(3), ng: +S.ng, ag: +S.ag, agn: S.agn, speed: +S.speed.toPrecision(3), from: +S.from.toFixed(5), to: +S.to.toFixed(5),
   dir: pdir, ...(view.z !== 1 || view.x !== 0 || view.y !== 0 ? { vw: [+view.x.toFixed(5), +view.y.toFixed(5), +view.z.toFixed(4)] } : {}),   // all of the state (user 2026-12-23: "all of the state is saved"): the direction of play, the view where it is zoomed or moved
   regions: S.regions.map(g => ({ pt: g.pt.map(x => +x.toFixed(6)), c: hsv(g.c), f: g.f ? 1 : 0 })),
-  fam: hsv(S.fam), next: hsv(S.next), ...(S.tc ? { tc: hsv(S.tc) } : {}), ...(S.bg ? { bg: hsv(S.bg) } : {}), ...(S.ec ? { ec: hsv(S.ec) } : {}), adv: +S.adv, ...(KT.some(t => S.kf[t].length) ? { kf: Object.fromEntries(KT.map(t => [t, S.kf[t].map(f => ({ r: +f.r.toFixed(5), v: t === 'g' || !f.v ? f.v : hsv(f.v) }))])) } : {}) });
+  fam: hsv(S.fam), next: hsv(S.next), ...(S.tc ? { tc: hsv(S.tc) } : {}), ...(S.bg ? { bg: hsv(S.bg) } : {}), ...(S.ec ? { ec: hsv(S.ec) } : {}), adv: +S.adv, ...(S.lk ? { lk: 1 } : {}), ...(KT.some(t => S.kf[t].length) ? { kf: Object.fromEntries(KT.map(t => [t, S.kf[t].map(f => ({ r: +f.r.toFixed(5), v: t === 'g' || !f.v ? f.v : hsv(f.v) }))])) } : {}) });
 const hsv = c => ({ h: r3(c.h), s: r3(c.s), v: r3(c.v), a: r3(c.a ?? 1) });
 let undo = [], redo = [];
 let playing = false, pdir = 1, holdUntil = 0, last = 0;   // the animation (here, above the state's first use: the direction is part of the state)
@@ -719,7 +720,7 @@ function applyState(o) {
   const okG = g => typeof g === 'string' || (Array.isArray(g) && g.length === 17 && g.every(x => /^#[0-9a-f]{6}$/i.test(x)));
   // keyframes: three lines of them (the regions' gradient, the web's color, the center's). An older state's single line
   // (each key a gradient and colors together) is read into the three; its background colors are dropped.
-  { const kf = { g: [], w: [], c: [] }, okR = f => f && Number.isFinite(+f.r), hc = (c, d) => c ? col(c, d) : null; S.adv = !!o.adv;
+  { const kf = { g: [], w: [], c: [] }, okR = f => f && Number.isFinite(+f.r), hc = (c, d) => c ? col(c, d) : null; S.adv = !!o.adv; S.lk = !!o.lk;
     if (Array.isArray(o.kf)) { for (const f of o.kf.filter(okR).slice(0, 40)) { if (okG(f.g)) kf.g.push({ r: +f.r, v: f.g }); if (f.ec) kf.w.push({ r: +f.r, v: col(f.ec, { h: .33, s: .75, v: .48, a: 1 }) }); if (f.tc) kf.c.push({ r: +f.r, v: col(f.tc, { h: .33, s: .6, v: .8, a: 1 }) }); }
       if (kf.g.length || kf.w.length || kf.c.length) S.adv = true; }
     else if (o.kf && typeof o.kf === 'object') for (const t of KT) for (const f of (Array.isArray(o.kf[t]) ? o.kf[t] : []).filter(okR).slice(0, 40))
@@ -1049,7 +1050,7 @@ function draw(film = false) {
   // table green; cone lines blue (backward) and red (forward)
   const V = G.V;
   ctx.beginPath(); ctx.moveTo(...toScr(disp(V[0]))); V.forEach((v, i) => geo(v, V[(i + 1) % V.length], false)); ctx.closePath();
-  ctx.fillStyle = S.tc ? css(S.tc) : 'rgba(0,200,0,.5)'; ctx.fill();   // the table: colored as a region is (user 2026-12-18), else green
+  ctx.fillStyle = lockCol() || (S.tc ? css(S.tc) : 'rgba(0,200,0,.5)'); ctx.fill();   // the table: colored as a region is (user 2026-12-18), else green
   ctx.lineWidth = 1; ctx.strokeStyle = '#000'; ctx.stroke();
   if (optDown && shiftDown && !film) {   // the cone lines only while Shift and Option (Alt) are held (user 2026-12-19)
     ctx.lineWidth = 2.5;
@@ -1099,7 +1100,7 @@ function dots(orbit, shade, ring = null) {
 // the three to the mix of its two keys about the radius (before its first and after its last: that one's); a line with
 // no keys leaves its color alone. In basic the keys are kept but nothing follows them. KFG: the gradient now mixed (null:
 // the one picked). The switch and its rows are the kit's switch with options (its subpanel under the well).
-const KT = ['g', 'w', 'c'], KFTOL = 1e-4, DEF = { w: [31, 122, 31], c: [128, 228, 128] }, KFS = { w: 'ec', c: 'tc' };
+const KT = ['g', 'c', 'w'],   /* rows: gradient, center, edges (user 2026-12-24) */ KFTOL = 1e-4, DEF = { w: [31, 122, 31], c: [128, 228, 128] }, KFS = { w: 'ec', c: 'tc' };
 const rgb2hsv = ([r, g, b]) => { r /= 255; g /= 255; b /= 255; const v = Math.max(r, g, b), d = v - Math.min(r, g, b); let h = 0;
   if (d) h = v === r ? ((g - b) / d + 6) % 6 : v === g ? (b - r) / d + 2 : (r - g) / d + 4; return { h: h / 6, s: v ? d / v : 0, v, a: 1 }; };
 const kfStops = g => Array.isArray(g) ? g : (GRADS.find(x => x.name === g) || GRADS[0] || { stops: Array(17).fill('#888888') }).stops;
@@ -1159,6 +1160,13 @@ function colorToKey(c, bar) { if (!S.adv || rec || !kfAt(kfSelT)) return false;
 const KFI = { g: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><circle cx="8.500" cy="9" r="5" fill="none"/><circle cx="16.500" cy="8" r="3" fill="currentColor"/><circle cx="15" cy="17" r="4" fill="none"/></svg>',
   w: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17.500a9 9 0 0 1 18 0"/><path d="M3 17.500a4.500 4.500 0 0 1 9 0a4.500 4.500 0 0 1 9 0"/></svg>',
   c: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l7.600 5.500-2.900 9h-9.400l-2.900-9z" fill="currentColor" fill-opacity=".35"/></svg>' };
+// The lock between the gradient's row and the center's (user 2026-12-24: "put a lock icon between 1st and 2nd, toggle off or
+// on; when on, center polygon is simply the center of the gradient at that moment"): lit, the table is the color halfway
+// along the regions' gradient as it is then (keys mixed, during play and in a video too), and the center's keys are not used
+const lockCol = () => { if (!S.lk) return null; const g = fillGrad(); return g ? `rgb(${cgsUI.gradientAt(g, .5).map(Math.round)})` : null; };
+const LOCKI = on => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.500" y="11" width="13" height="9.500" rx="2"/><path d="${on ? 'M8.500 11V8a3.500 3.500 0 0 1 7 0v3' : 'M8.500 11V8a3.500 3.500 0 0 1 6.800-1.200'}"/></svg>`;
+function lockButton() { const b = kfBody && kfBody.querySelector('.ob-lock'); if (!b) return; b.innerHTML = LOCKI(S.lk); b.classList.toggle('on', S.lk); b.setAttribute('aria-pressed', S.lk);
+  b.dataset.tip = `Center from the gradient: ${S.lk ? 'on' : 'off'} (on: the center polygon is the color halfway along the regions' gradient)`; b.setAttribute('aria-label', b.dataset.tip); }
 const KFN = { g: "the regions' gradient", w: "the web's color", c: "the center polygon's color" };
 let kfBody = null, kfSelT = 'g', kfDrag = null, kfLast = null, kfBusy = 0;   // kfBusy: when a key was last pressed or let go (a click just after is its own, not one for the line under it)
 // The rows' lines zoom together (user 2026-12-24: "put the key frame timeline on a zoom (wheel) to be able to put in tighter
@@ -1168,7 +1176,7 @@ let kfV = null;
 const kfLo = () => kfV ? kfV.lo : RMIN, kfHi = () => kfV ? kfV.hi : RMAX();
 const kfLeft = r => (r - kfLo()) / (kfHi() - kfLo()) * 100 + '%';
 const kfIn = r => r >= kfLo() - 1e-12 && r <= kfHi() + 1e-12;
-function kfRows() { if (!kfBody) return; kfSw.set('adv', S.adv);
+function kfRows() { if (!kfBody) return; kfSw.set('adv', S.adv); lockButton();
   for (const row of kfBody.querySelectorAll('.ob-kfrow')) { const t = row.dataset.t;
     row.querySelector('.ob-kftrack').innerHTML = '<i></i><u></u>' + S.kf[t].filter(f => f.r >= RMIN && f.r <= RMAX() && kfIn(f.r)).map(f => { const st = t === 'g' ? kfStops(f.v) : null;
       const bg = t === 'g' ? `linear-gradient(135deg,${st[2]},${st[14]})` : f.v ? css({ ...f.v, a: 1 }) : `rgb(${DEF[t]})`;
@@ -1185,12 +1193,13 @@ const kfSw = cgsUI.switches({ el: '#kfsw', onToggle: (k, on) => { S.adv = on; kf
   { key: 'adv', name: "Advanced: color keys along the radius for the regions' gradient, the web and the center polygon (off: just start and stop)",
     icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18"/><path d="M8 8.500l3.500 3.500-3.500 3.500-3.500-3.500z" fill="currentColor"/><path d="M16.500 9l3 3-3 3-3-3z"/></svg>',
     options: body => { kfBody = body; body.classList.add('ob-kf');
-      body.innerHTML = KT.map(t => `<div class="ob-kfrow" data-t="${t}"><button type="button" class="ob-kficon"><span class="ob-ico">${KFI[t]}</span><span class="ob-trash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 12.500h9l1-12.500M10 10.500v6M14 10.500v6"/></svg></span></button><div class="ob-kftrack"><i></i><u></u></div></div>`).join('');
+      body.innerHTML = KT.map(t => (t === 'c' ? '<div class="ob-kflock"><button type="button" class="ob-kficon ob-lock"></button></div>' : '') + `<div class="ob-kfrow" data-t="${t}"><button type="button" class="ob-kficon"><span class="ob-ico">${KFI[t]}</span><span class="ob-trash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 12.500h9l1-12.500M10 10.500v6M14 10.500v6"/></svg></span></button><div class="ob-kftrack"><i></i><u></u></div></div>`).join('');
       // (user 2026-12-23: "double clicking on a point on key timeline puts key there with selected color or palette as
       // appropriate. double clicking on a key deletes it. hover over icon on left brings trashcan icon, erases all on that
       // row"; before, the icon added or removed a key at the radius, and a double click on it emptied the row.)
       // a row's icon: under the pointer it is a trashcan, and a press removes all of that row's keys, the other rows untouched
-      body.addEventListener('click', e => { const ic = e.target.closest('.ob-kficon'); if (!ic || rec) return; const t = ic.parentElement.dataset.t; kfSelT = t; ic.blur();
+      body.addEventListener('click', e => { const lb = e.target.closest('.ob-lock'); if (!lb || rec) return; lb.blur(); S.lk = !S.lk; lockButton(); commit(); });
+      body.addEventListener('click', e => { const ic = e.target.closest('.ob-kficon'); if (!ic || rec || ic.classList.contains('ob-lock')) return; const t = ic.parentElement.dataset.t; kfSelT = t; ic.blur();
         if (!S.kf[t].length) return; S.kf[t] = []; if (t === 'g') KFG = null; kfRows(); commit(); });
       // Over a row's line, off its keys: a faint key follows the pointer, in the colors it would have, and a press puts it
       // there, the radius with it (user 2026-12-23: "adding a key frame is not a green plus button (and needs to work) The
