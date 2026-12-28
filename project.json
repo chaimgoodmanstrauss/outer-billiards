@@ -2,7 +2,7 @@
   "name": "Hyperbolic Outer Billiards",
   "cat": "Technical Demos",
   "icon": "",
-  "desc": "Outer billiards around a regular polygon in the hyperbolic plane; slide or animate its radius, pausing where the angles are π/n: a web port of the 2013 Mathematica demo.",
+  "desc": "Outer billiards in the hyperbolic plane.",
   "path": "outer-billiards/",
   "live": true,
   "img": "icons/outer-billiards.jpg"

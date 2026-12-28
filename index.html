@@ -8,14 +8,14 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Chaim Goodman-Strauss">
 <meta property="og:title" content="Hyperbolic Outer Billiards">
-<meta property="og:description" content="Outer billiards around a regular polygon in the hyperbolic plane; slide or animate its radius, pausing where the angles are π/n: a web port of the 2013 Mathematica demo.">
+<meta property="og:description" content="Outer billiards in the hyperbolic plane.">
 <meta property="og:url" content="https://chaimgoodmanstrauss.com/outer-billiards/">
-<meta property="og:image" content="https://chaimgoodmanstrauss.com/icons/outer-billiards.jpg?v=4062be70">
+<meta property="og:image" content="https://chaimgoodmanstrauss.com/icons/outer-billiards.jpg?v=249c2788">
 <meta property="og:image:alt" content="Hyperbolic Outer Billiards">
 <meta name="twitter:card" content="summary">
-<meta name="description" content="Outer billiards around a regular polygon in the hyperbolic plane; slide or animate its radius, pausing where the angles are π/n: a web port of the 2013 Mathematica demo.">
-<link rel="apple-touch-icon" sizes="180x180" href="https://chaimgoodmanstrauss.com/icons/touch/outer-billiards-180.png?v=4062be70">
-<link rel="icon" sizes="192x192" href="https://chaimgoodmanstrauss.com/icons/touch/outer-billiards-192.png?v=4062be70">
+<meta name="description" content="Outer billiards in the hyperbolic plane.">
+<link rel="apple-touch-icon" sizes="180x180" href="https://chaimgoodmanstrauss.com/icons/touch/outer-billiards-180.png?v=249c2788">
+<link rel="icon" sizes="192x192" href="https://chaimgoodmanstrauss.com/icons/touch/outer-billiards-192.png?v=249c2788">
 <!-- og:end -->
 <link rel="stylesheet" href="https://chaimgoodmanstrauss.com/cgs-ui.css?v=2026122401">
 <script src="https://chaimgoodmanstrauss.com/cgs-ui.js?v=2026122401"></script>
@@ -798,7 +798,7 @@ let cellBudget = 0;                                  // ms left this frame for r
 // points of the disk are tried on finer and finer grids, skipping those already in a colored cell (a small mask, Klein);
 // when the table changes, the orbits already found are found again from their words first (OB.fixed), so colors stay
 // through the animation. Drawn on a layer of its own, only the new orbits each frame.
-const AMIN = 4, AMAX = 80, NSMIN = .1436, NSMAX = 1.587;   // the grain slider: first .25 to 4; then its finest third cut off and a fifth more added at the coarse end (user 2026-12-23)
+const AMIN = 4, AMAX = 80, NSMIN = .05, NSMAX = 1.587;   // the grain slider: first .25 to 4; then its finest third cut off and a fifth more added at the coarse end (user 2026-12-23); coarse end then taken from ×6.96 to ×20 (user 2026-12-27: "more room ... on right")
 // autocolor within a gradient (user 2026-12-23): the kit's preloaded gradients; an orbit's place along the picked one is its hash
 let KFG = null;                                      // color keyframes: the gradient now mixed between two of them (see kfApply)
 let GRADS = []; cgsUI.gradients().then(l => { GRADS = l; });
@@ -1454,7 +1454,7 @@ const webSw = cgsUI.switches({ el: '#webopts', cols: 4, onToggle: (k, on) => { S
       dropBtn(body, 'Put the current color on the web', () => { S.ec = { ...S.next }; rollNext(); }); } },
   { key: 'wn', name: 'Regions textured with Perlin noise, the same on every copy', icon: SV + '<path d="M3 7.5c3-3.5 5.5 3 9 0s6-3 9 0M3 12.5c3-3.5 5.5 3 9 0s6-3 9 0M3 17.5c3-3.5 5.5 3 9 0s6-3 9 0"/></svg>',
     options: body => {
-      webCtl.ns = cgsUI.islider({ el: body, name: 'Scale of the texture', min: 0, max: 1, value: logT(S.ns, NSMIN, NSMAX), fmt: () => '×' + (1 / S.ns).toFixed(2),
+      webCtl.ns = cgsUI.islider({ el: body, name: 'Scale of the texture', min: 0, max: 1, value: 1 - logT(S.ns, NSMIN, NSMAX), fmt: () => '×' + (1 / S.ns).toFixed(2),
         icon: SV + '<path d="M3 17c1.5-4 3-4 4.500 0s3 4 4.500 0"/><path d="M12 17c1-9 3-9 4.500 0s3.500 9 4.500 0" opacity=".55"/></svg>',
         onInput: t => { S.ns = logV(1 - t, NSMIN, NSMAX); remember(); }, onChange: () => commit() });   // to the right: bigger features
       webCtl.nh = cgsUI.islider({ el: body, name: 'Range of hues within an orbit', min: 0, max: 1, value: S.nh, fmt: () => Math.round(S.nh * 100) + '%',
