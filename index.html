@@ -74,7 +74,7 @@
   #keys .ob-key svg { display: block; width: 100%; height: 100%; }
   /* the title fades while the animation plays, if it lies over the disk (user 2026-12-16) */
   .cgs-apptitle { transition: opacity .6s; }
-  .cgs-apptitle.ob-faded { opacity: 0; }
+  .cgs-apptitle.ob-faded { opacity: 0; pointer-events: none; }
   /* the color picker, smaller (user 2026-12-18), with the clear-all button beside it */
   .ob-color { display: flex; align-items: flex-end; gap: 14px; margin-top: 6px; }
   .ob-color #colmode { flex: 1; min-width: 0; }
@@ -91,7 +91,7 @@
 
 <div class="cgs-stage" id="stage">
   <canvas id="view" aria-label="Billiards table: the orbit of the region under the mouse is shown, or with Option held the orbit of the point; click a region to color it and all its images, press and hold for its color"></canvas>
-  <div class="cgs-apptitle cgs-nolinks"><h1 class="cgs-big">Hyperbolic Outer Billiards</h1></div>
+  <div class="cgs-apptitle" data-info="#laelInfo"><h1 class="cgs-big">Hyperbolic Outer Billiards</h1></div>
 </div>
 
 <aside class="cgs-panel">
@@ -121,10 +121,6 @@
     <!-- the model, a panel of its own, and the color panel: picker, clear all, and the gradient that the texture and autocolor
          can stay within (user 2026-12-23: "move gradient subpanel and color picker panel to a new color panel; move the model
          toggle of the color panel to a new panel"; before, one view panel held model and color) -->
-    <section class="cgs-plate cgs-cpanel" data-key="view" data-name="model">
-      <button type="button" class="cgs-ptog" data-tip="Model" aria-label="Model"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><circle cx="20" cy="20" r="14"/><path d="M6.7 15.6A24.2 24.2 0 0 1 22.8 33.7"/></svg></button>
-      <div class="cgs-pbody"><div id="models"></div></div>
-    </section>
     <section class="cgs-plate cgs-cpanel" data-key="color" data-name="color">
       <button type="button" class="cgs-ptog" data-tip="Color" aria-label="Color"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.400 0 2-1 2-2 0-.800-.500-1.300-.500-2 0-1 .800-1.500 1.800-1.500H17a3.500 3.500 0 0 0 3.500-3.500c0-4.400-3.800-8-8.500-8z"/><circle cx="8" cy="11" r=".9"/><circle cx="11.500" cy="7.500" r=".9"/><circle cx="16" cy="9" r=".9"/></svg></button>
       <div class="cgs-pbody">
@@ -132,7 +128,7 @@
              hsb selector as now), or gradient preloads; for that subpanel, when selection is made, show the preview at top, from
              which colors can be chosen"): a choice, each with its own part of the panel under it -->
         <div class="ob-color"><div id="colmode"></div>
-          <button class="cgs-ib" id="clearall" data-tip="Clear all colors (and switch off autocolor and the texture)" aria-label="Clear all colors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 10.5v6M14 10.5v6"/></svg></button>
+          <button class="cgs-ib" id="clearall" data-tip="Clear all colors (and switch off autocolor and the texture)" aria-label="Clear all colors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.5 21H8.2l-5.300-5.300a2.200 2.200 0 0 1 0-3.100L13 2.500a2.200 2.200 0 0 1 3.100 0l5.400 5.400a2.200 2.200 0 0 1 0 3.100L11.800 21"/><path d="M7.300 8.200l8.500 8.500"/></svg></button>
         </div>
         <div id="colsolid"><div id="cpick"></div></div>
         <div id="colgrad" hidden>
@@ -142,11 +138,7 @@
       </div>
     </section>
 
-    <!-- web lines by depth (user 2026-12-22: a panel to try things out; its key a piece of solid web): on/off switches, each by itself -->
-    <section class="cgs-plate cgs-cpanel" data-key="web" data-name="web lines">
-      <button type="button" class="cgs-ptog" data-tip="Web lines" aria-label="Web lines"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17.5a9 9 0 0 1 18 0"/><path d="M3 17.5a4.5 4.5 0 0 1 9 0a4.5 4.5 0 0 1 9 0"/><path d="M3 17.5a2.25 2.25 0 0 1 4.5 0a2.25 2.25 0 0 1 4.5 0a2.25 2.25 0 0 1 4.5 0a2.25 2.25 0 0 1 4.5 0"/></svg></button>
-      <div class="cgs-pbody"><div id="webopts"></div></div>
-    </section>
+    <!-- the fill (noise or solid colors): a toggle key, added by script (user 2026-12-28; it was the web lines panel) -->
 
     <section class="cgs-plate cgs-cpanel" data-key="file" data-name="file">
       <button type="button" class="cgs-ptog" data-cgs-icon="save" data-tip="File" aria-label="File"></button>
@@ -667,7 +659,7 @@ function webRows(w, h, q, H, steps, y, n, mode = 0) {
 
 // ---- state (the Manipulate's controls, plus the radius and the colored regions) ----
 const DEFAULT = { k: 5, r: .5,                        // earlier than the right-angled pentagon's stop, so play runs through it (user 2026-12-18)
-  model: 'poincare', hi: false, wf: false, wda: true, wdw: true, auto: false, autoMin: 12, wn: true, ns: 1, nh: .3, nt: true, np: 1, ng: true, ag: false, agn: 'SandyTerrain', pg: 'SandyTerrain', cm: 'solid', ngn: 'SandyTerrain', aun: 'SandyTerrain',   // (user 2026-12-23: "default is pentagon with desert gradient and noise on")
+  model: 'poincare', hi: false, wf: true, wda: true, wdw: true, auto: false, autoMin: 12, wn: true, ns: .156, nh: 1, nt: true, np: .28, ng: true, ag: false, agn: 'SandyTerrain', pg: 'SandyTerrain', cm: 'solid', ngn: 'SandyTerrain', aun: 'SandyTerrain',   // (user 2026-12-23: "default is pentagon with desert gradient and noise on")
     // ns, nh: the texture's scale and range of hues; ag, agn: autocolor within a gradient, and which
     // wf: web lines by depth (deeper ones lighter and thinner, the top darker)
   speed: .25, from: 0.05, to: 3, pt: [0, -0.8], regions: [], adv: false, lk: false, kf: { g: [], w: [], c: [] },
@@ -697,10 +689,9 @@ function applyState(o) {
   for (const st of OB.stopsFor(S.k, RMIN, RMAX())) if (Math.abs(st.r - S.r) < 2e-5) S.r = st.r;   // a saved stop (5 decimals) is the stop exactly
   if (o.model === 'poincare' || o.model === 'klein') S.model = o.model;
   if (o.hi !== undefined) S.hi = !!o.hi;
-  S.wf = !!(o.wf || o.wt);                             // older states: plain web (wt: when thinner was a switch of its own)
-  S.wda = o.wda === undefined ? true : !!o.wda; S.wdw = o.wdw === undefined ? true : !!o.wdw;
+  S.wf = S.wda = S.wdw = true;                         // the web is always by depth, lighter and thinner (user 2026-12-28: no switches for it; a state's own are not read)
   S.wn = !!o.wn; S.auto = !!o.auto; S.autoMin = num(o.autoMin, S.autoMin, AMIN, AMAX);
-  S.ns = num(o.ns, 1, NSMIN, NSMAX); S.nh = num(o.nh, .3, 0, 1); S.nt = o.nt === undefined ? true : !!o.nt; S.np = num(o.np, 1, NPMIN, NPMAX); S.ng = !!o.ng;
+  S.ns = DEFAULT.ns; S.nh = DEFAULT.nh; S.nt = true; S.np = DEFAULT.np; S.ng = true;   // the texture's options are fixed at the defaults the user gave (2026-12-28: "these are the defaults; hide all but the toggle"): scale, range of hues, pace, moving in time, within the gradient; a state's own are not read
   S.ag = !!o.ag; if (typeof o.agn === 'string') S.agn = o.agn;
   S.pg = typeof o.pg === 'string' ? o.pg : S.agn; S.cm = o.cm === 'grad' ? 'grad' : 'solid';   // the gradient selected on the color panel; which part of that panel shows
   S.ngn = typeof o.ngn === 'string' ? o.ngn : S.agn; S.aun = typeof o.aun === 'string' ? o.aun : S.agn;   // older states: one gradient for both
@@ -1422,52 +1413,28 @@ const sides = cgsUI.dialKey({ el: '#cp', name: 'Number of sides', values: [3, 4,
   onInput: k => { stopPlay(); if (k !== S.k) for (const g of S.regions) delete g.w;   // a region's word is of the old polygon's vertices
     S.k = k; S.r = Math.min(S.r, RMAX()); dirty = true; syncControls(); commit(); } });
 const PDISK = P + '<circle cx="20" cy="20" r="14"/><path d="M6.7 15.6A24.2 24.2 0 0 1 22.8 33.7"/></svg>';
-const models = cgsUI.choices({ el: '#models', value: S.model, cols: 4, onPick: m => { S.model = m; commit(); }, items: [
-  { key: 'poincare', name: 'Poincaré disk', icon: PDISK },
-  { key: 'klein', name: 'Klein disk', icon: P + '<circle cx="20" cy="20" r="14"/><path d="M6.7 15.6L22.8 33.7"/></svg>' } ] });
+// the model: one key that opens nothing and goes between the two at each press, showing the one in use (user 2026-12-28:
+// "make the models panel a single button, that also doesn't open, toggles between the models"); it was a panel of two choices
+const MODELG = { poincare: PDISK, klein: P + '<circle cx="20" cy="20" r="14"/><path d="M6.7 15.6L22.8 33.7"/></svg>' };
+const modelKey = cgsUI.toggleKey({ el: '#cp', name: 'Model', icon: PDISK, onChange: () => { S.model = S.model === 'klein' ? 'poincare' : 'klein'; models.set(S.model); commit(); } });
+const models = { set(m) { const t = 'Model: ' + (m === 'klein' ? 'Klein disk' : 'Poincaré disk');
+  modelKey.set(false); modelKey.box.innerHTML = MODELG[m] || PDISK; modelKey.box.dataset.tip = t; modelKey.box.setAttribute('aria-label', t); } };
+models.set(S.model);
 
-// ---- web lines panel: switches, each on or off by itself (user 2026-12-22): the web by depth (deeper, further back, lines lighter
-// and thinner, the top darker; hue by depth was tried and dropped), regions textured, autocolor ----
-const WEBG = (a, b, c) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17.5a9 9 0 0 1 18 0"${a}/><path d="M3 17.5a4.5 4.5 0 0 1 9 0a4.5 4.5 0 0 1 9 0"${b}/><path d="M3 17.5a2.25 2.25 0 0 1 4.5 0a2.25 2.25 0 0 1 4.5 0a2.25 2.25 0 0 1 4.5 0a2.25 2.25 0 0 1 4.5 0"${c}/></svg>`;
-// The switches are the kit's (cgsUI.switches, user 2026-12-23): a lit switch with options shows them in a subpanel under the
-// well. Texture: its scale and its range of hues. Autocolor: the smallest region colored, and staying within a gradient
-// (a switch of its own, whose option is the kit's tray of preloaded gradients).
-const SV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
-// A color drop on each color option's subpanel (user 2026-12-23: "put a color drop button on the subpanels for each of the
-// color options; this picks up the current color selection (color for one thing or palette for lots)"): the web takes the
-// current color, the texture and autocolor each the gradient now picked on the color panel (each keeps its own from then on)
-const DROP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.200 4.200 5.500 7.200 5.500 10.300a5.500 5.500 0 0 1-11 0c0-3.100 2.300-6.100 5.500-10.300z"/></svg>';
-const dropBtn = (body, tip, fn) => { const w = document.createElement('div'); w.className = 'cgs-icons'; const b = document.createElement('button'); b.type = 'button'; b.className = 'cgs-ib'; b.innerHTML = DROP; b.dataset.tip = tip; b.setAttribute('aria-label', tip);
-  b.onclick = () => { fn(); commit(); b.blur(); }; w.appendChild(b); body.appendChild(w); };
-const webCtl = {}, logT = (v, lo, hi) => (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)), logV = (t, lo, hi) => Math.exp(Math.log(lo) + t * (Math.log(hi) - Math.log(lo)));
-const webSw = cgsUI.switches({ el: '#webopts', cols: 4, onToggle: (k, on) => { S[k] = on;
-  // texture and autocolor: at most one is on (user 2026-12-23)
-  if (on && (k === 'wn' || k === 'auto')) { const other = k === 'wn' ? 'auto' : 'wn'; if (S[other]) { S[other] = false; webSw.set(other, false); } }
-  commit(); }, items: [
-  { key: 'wf', name: 'Web by depth: deeper lines lighter and thinner, the top darker', icon: WEBG(' style="stroke-width:2.6"', ' style="stroke-width:1.4" opacity=".6"', ' style="stroke-width:.7" opacity=".35"'),
-    // its option (user 2026-12-23: "on the edge depth button, make a pop out subpanel for opacity"): how opaque the web is
-    options: body => {   // (the web's opacity slider was here for a few hours; user 2026-12-23: "remove opacity slider from line subpanel; always full opaque")
-      // by depth: lighter, thinner, each a switch (user 2026-12-23: "put back depth opacity/line width toggle")
-      webCtl.wd = cgsUI.switches({ el: body.appendChild(document.createElement('div')), onToggle: (k, on) => { S[k] = on; commit(); }, items: [
-        { key: 'wda', name: 'Deeper lines lighter', icon: WEBG('', ' opacity=".55"', ' opacity=".25"') },
-        { key: 'wdw', name: 'Deeper lines thinner', icon: WEBG(' style="stroke-width:2.6"', ' style="stroke-width:1.4"', ' style="stroke-width:.7"') }] });
-      dropBtn(body, 'Put the current color on the web', () => { S.ec = { ...S.next }; rollNext(); }); } },
-  { key: 'wn', name: 'Regions textured with Perlin noise, the same on every copy', icon: SV + '<path d="M3 7.5c3-3.5 5.5 3 9 0s6-3 9 0M3 12.5c3-3.5 5.5 3 9 0s6-3 9 0M3 17.5c3-3.5 5.5 3 9 0s6-3 9 0"/></svg>',
-    options: body => {
-      webCtl.ns = cgsUI.islider({ el: body, name: 'Scale of the texture', min: 0, max: 1, value: 1 - logT(S.ns, NSMIN, NSMAX), fmt: () => '×' + (1 / S.ns).toFixed(2),
-        icon: SV + '<path d="M3 17c1.5-4 3-4 4.500 0s3 4 4.500 0"/><path d="M12 17c1-9 3-9 4.500 0s3.500 9 4.500 0" opacity=".55"/></svg>',
-        onInput: t => { S.ns = logV(1 - t, NSMIN, NSMAX); remember(); }, onChange: () => commit() });   // to the right: bigger features
-      webCtl.nh = cgsUI.islider({ el: body, name: 'Range of hues within an orbit', min: 0, max: 1, value: S.nh, fmt: () => Math.round(S.nh * 100) + '%',
-        icon: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><path d="M12 12L4 7a9.400 9.400 0 0 1 16 0z" fill="#f0b65a"/><path d="M12 12L8 5.200a9.400 9.400 0 0 1 8 0z" fill="#e58aa0"/><circle cx="12" cy="12" r="9" fill="none" opacity=".35"/></svg>',
-        onInput: t => { S.nh = t; remember(); }, onChange: () => commit() });
-      webCtl.np = cgsUI.islider({ el: body, name: 'Pace of the moving texture', min: 0, max: 1, value: logT(S.np, NPMIN, NPMAX), fmt: () => '×' + S.np.toFixed(S.np < 1 ? 2 : 1),
-        icon: SV + '<path d="M4 16.500a8 8 0 0 1 16 0"/><path d="M12 16.500l4.500-5.500"/></svg>',
-        onInput: t => { S.np = logV(t, NPMIN, NPMAX); remember(); }, onChange: () => commit() });
-      // the noise moving in time, a switch of its own (user 2026-12-23: "make the time thing an option on the perlin subpanel")
-      webCtl.nt = cgsUI.switches({ el: body.appendChild(document.createElement('div')), onToggle: (k, on) => { S[k] = on; commit(); }, items: [
-        { key: 'nt', name: 'Texture moves in time', icon: SV + '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/></svg>' },
-        { key: 'ng', name: 'Stay within the selected gradient', icon: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><defs><linearGradient id="ob-gr2"><stop offset="0" stop-color="#3b2f8f"/><stop offset=".5" stop-color="#e0623a"/><stop offset="1" stop-color="#f6e27a"/></linearGradient></defs><rect x="3" y="7" width="18" height="10" rx="2" fill="url(#ob-gr2)"/></svg>' }] }); } },
-  { key: 'auto', name: 'Autocolor: every region by its orbit', icon: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="9" r="5.5" fill="#f0b65a"/><circle cx="17.5" cy="7.5" r="3.2" fill="#7fb0ee"/><circle cx="16" cy="16.5" r="4.2" fill="#e58aa0"/><circle cx="7" cy="18.5" r="2.3" fill="#8fd39a"/></svg>' }] });   // (autocolor has no options: its slider for the smallest region colored went when the GPU took over the fill, user 2026-12-23: "remove slider"; its colors are the gradient in use)
+// ---- the fill: one key that opens nothing and goes between the two fills at each press, showing the one in use (user 2026-12-28:
+// "change web line panel icon to a single button that doesn't open up, toggles between the two states, rename fill"). It was
+// the web lines panel: the web is always by depth (deeper lines lighter and thinner, the top darker), and the texture's
+// options are fixed at their defaults (user 2026-12-28: "web is always by depth; set default options on web-lines panel, and
+// remove the buttons, with the exception of noise vs solid colors"; "these are the defaults; hide all but the toggle").
+// Noise: circles of concentric color; solid: plain ones; no fill: the same circles, empty (the third state, user 2026-12-28:
+// "put a third option on the fill button toggle: no fill"). A press goes noise, solid, none, noise.
+const FILLG = { wn: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><defs><radialGradient id="ob-nz1" r=".5"><stop offset="0" stop-color="#f6e27a"/><stop offset=".2" stop-color="#2f7d32"/><stop offset=".4" stop-color="#f6e27a"/><stop offset=".6" stop-color="#2f7d32"/><stop offset=".8" stop-color="#f6e27a"/><stop offset="1" stop-color="#2f7d32"/></radialGradient><radialGradient id="ob-nz2" r=".5"><stop offset="0" stop-color="#16351a"/><stop offset=".2" stop-color="#8fd39a"/><stop offset=".4" stop-color="#16351a"/><stop offset=".6" stop-color="#8fd39a"/><stop offset=".8" stop-color="#16351a"/><stop offset="1" stop-color="#8fd39a"/></radialGradient></defs><circle cx="8.5" cy="9" r="5.5" fill="url(#ob-nz1)"/><circle cx="17.5" cy="7.5" r="3.2" fill="url(#ob-nz2)"/><circle cx="16" cy="16.5" r="4.2" fill="url(#ob-nz1)"/><circle cx="7" cy="18.5" r="2.3" fill="url(#ob-nz2)"/></svg>',
+  auto: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="9" r="5.5" fill="#f0b65a"/><circle cx="17.5" cy="7.5" r="3.2" fill="#7fb0ee"/><circle cx="16" cy="16.5" r="4.2" fill="#e58aa0"/><circle cx="7" cy="18.5" r="2.3" fill="#8fd39a"/></svg>',
+  none: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="9" r="5.5"/><circle cx="17.5" cy="7.5" r="3.2"/><circle cx="16" cy="16.5" r="4.2"/><circle cx="7" cy="18.5" r="2.3"/></svg>' };
+const fillNow = () => S.wn ? 'wn' : S.auto ? 'auto' : 'none';
+const webSw = cgsUI.toggleKey({ el: '#cp', name: 'Fill', icon: FILLG.wn, onChange: () => { const k = { wn: 'auto', auto: 'none', none: 'wn' }[fillNow()]; S.wn = k === 'wn'; S.auto = k === 'auto'; syncFill(); commit(); } });
+function syncFill() { const k = fillNow(), t = 'Fill: ' + { wn: 'noise', auto: 'solid colors', none: 'none' }[k];
+  webSw.set(false); webSw.box.innerHTML = FILLG[k]; webSw.box.dataset.tip = t; webSw.box.setAttribute('aria-label', t); }
 // the gradient they stay within is picked on the color panel (one for both)
 // A gradient pressed in the tray is the gradient selected (user 2026-12-23: "clicking on a gradient selects it - so should
 // update the preview"): lit, and shown in the preview above the tray. With the radius on a gradient key it goes into that
@@ -1476,8 +1443,9 @@ const webSw = cgsUI.switches({ el: '#webopts', cols: 4, onToggle: (k, on) => { S
 const gradTray = cgsUI.gradientTray({ el: '#gradtray', value: S.pg, onPick: name => { S.pg = name; const f = kfAt('g');
   if (f) { f.v = name; kfRows(); } S.agn = S.ngn = S.aun = name; KFG = null;
   commit(); gradStrip(); } });
-function syncWeb() { for (const k of ['wf', 'wn', 'auto']) webSw.set(k, !!S[k]);
-  webCtl.wd.set('wda', S.wda); webCtl.wd.set('wdw', S.wdw); webCtl.ns.set(logT(S.ns, NSMIN, NSMAX) * -1 + 1); webCtl.nh.set(S.nh); webCtl.np.set(logT(S.np, NPMIN, NPMAX)); webCtl.nt.set('nt', S.nt); webCtl.nt.set('ng', S.ng); gradTray.ready.then(() => trayShow()); }
+try { localStorage.removeItem(SLUG + '-grads-removed'); } catch {}   // (left by the temporary x's of 2026-12-28, with which the user edited the kit's gradients down to nine)
+function syncWeb() { syncFill();
+   gradTray.ready.then(() => trayShow()); }
 syncWeb();
 
 // ---- color (view panel): the next color (picker; setting it sets the family), and clear all ----
@@ -1698,7 +1666,12 @@ cgsUI.fullscreen();
 cgsUI.copyState({ name: 'Hyperbolic Outer Billiards', slug: SLUG, collect: snap });
 window.outerBilliards = { collectState: snap, applyState, web: () => web.length, gpu: () => !!gl, orbit: () => orbitCells.length, orbitPts: () => orbitPts.length, cells: () => S.regions.map(cellsOf), scr: p => toScr(disp(p)), renderVideo };
 syncControls(); syncColor();
-try { const s = JSON.parse(localStorage.getItem(SLUG + '-state')); if (s) applyState(s); } catch {}
+// What the app opens with, for a visitor with no setup remembered: the setup the user pasted (2026-12-28: "yes" to making it
+// the opening one): the pentagon at 0.4545, solid colors from GrayYellowTones, their colors, speed and center key, the center
+// locked to the gradient. Its run is not the pasted 0.361 to 0.881 but most of the slider (user 2026-12-28: "expand the run
+// radius range to be most of the slider"): from 0.05 to the slider's end. Its slight zoom and pan are left out.
+const OPENING = {"k":5,"r":0.4545,"model":"poincare","hi":0,"ngn":"GrayYellowTones","aun":"GrayYellowTones","pg":"GrayYellowTones","cm":"grad","auto":1,"autoMin":12,"wn":0,"ag":1,"agn":"GrayYellowTones","speed":0.0056,"from":0.05,"to":3,"regions":[],"fam":{"h":0.627,"s":0.151,"v":0.651,"a":1},"next":{"h":0.627,"s":0.151,"v":0.651,"a":1},"tc":{"h":0.304,"s":0.94,"v":0.67,"a":1},"bg":{"h":0.304,"s":0.94,"v":0.67,"a":1},"ec":{"h":0.779,"s":0.238,"v":0.841,"a":1},"adv":1,"lk":1,"kf":{"g":[],"c":[{"r":0.88137,"v":{"h":0.304,"s":0.94,"v":0.67,"a":1}}],"w":[]}};
+try { const s = JSON.parse(localStorage.getItem(SLUG + '-state')); applyState(s || OPENING); } catch { applyState(OPENING); }
 buttons(); recButton(); commit();
 </script>
 <script>cgsUI.portNote({ year: '2013', from: 'Mathematica' });   // where this app came from (kit, ui-core rule 30)</script>
